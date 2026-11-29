@@ -106,7 +106,7 @@ export function CheckoutForm({ lines, totalUnits, total, onOrderSent }: Checkout
       />
 
       <label htmlFor="customer-city" className="text-sm font-semibold">
-        Localidad y código postal
+        Localidad
       </label>
       <input
         id="customer-city"

@@ -1,17 +1,17 @@
 import { STORE } from '@/config';
 
 const ITEMS = [
-  {
+ /*  {
     title: 'Compra por mayor',
     text: `Escalas de precio por caja y por pallet. Consultá condiciones: ${STORE.wholesaleTerms}.`,
-  },
+  }, */
   {
     title: 'Envíos y retiro',
     text: `Despacho a domicilio o retiro en ${STORE.address}.`,
   },
   {
     title: 'Medios de pago',
-    text: `Transferencia, tarjetas y efectivo. Detalle: ${STORE.paymentMethods}.`,
+    text: ` Detalle: ${STORE.paymentMethods}.`,
   },
 ];
 

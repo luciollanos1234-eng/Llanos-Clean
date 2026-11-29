@@ -1,4 +1,4 @@
-import { STORE } from '@/config';
+
 
 interface HeroProps {
   totalProducts: number;
@@ -43,12 +43,12 @@ export function Hero({ totalProducts, totalOffers, totalCategories }: HeroProps)
             >
               Ver catálogo
             </a>
-            <a
+           {/*  <a
               href="#contacto"
               className="inline-flex min-h-12 items-center rounded-[10px] border border-brand px-6 font-semibold text-brand-dark hover:bg-brand-soft"
             >
               Pedir lista mayorista
-            </a>
+            </a> */}
           </div>
         </div>
 
@@ -56,7 +56,7 @@ export function Hero({ totalProducts, totalOffers, totalCategories }: HeroProps)
           <Stat value={totalProducts} label="productos en catálogo" className="bg-brand-soft text-strong" />
           <Stat value={totalOffers} label="productos en oferta" className="bg-[#fdeed9] text-[#5a3a0a]" />
           <Stat value={totalCategories} label="categorías" className="bg-[#e8eefb] text-[#243a66]" />
-          <Stat value={STORE.dispatchHours} label="tiempo de despacho" className="bg-[#eef1e2] text-[#3b4a14]" />
+          {/* <Stat value={STORE.dispatchHours} label="tiempo de despacho" className="bg-[#eef1e2] text-[#3b4a14]" /> */}
         </div>
       </div>
     </section>

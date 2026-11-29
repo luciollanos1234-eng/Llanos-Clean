@@ -1,6 +1,6 @@
 import { STORE } from '@/config';
 import { formatMoney } from '@/lib/format';
-import { Link } from 'react-router-dom';
+import {  NavLink } from 'react-router-dom';
 
 interface HeaderProps {
   query: string;
@@ -42,12 +42,12 @@ export function Header({ query, onQueryChange, totalUnits, total }: HeaderProps)
           />
         </form>
 
-        <Link
+        {/* <Link
           to="/admin"
           className="flex min-h-12 items-center rounded-[10px] border border-brand px-4 text-sm font-semibold text-brand-dark transition-colors hover:bg-brand-soft hover:text-brand-deeper"
         >
           Panel
-        </Link>
+        </Link> */}
 
         <div className="flex min-h-12 items-center gap-3 rounded-[10px] bg-brand-soft px-4">
           <svg
@@ -66,10 +66,11 @@ export function Header({ query, onQueryChange, totalUnits, total }: HeaderProps)
             <circle cx="17" cy="19.5" r="1.5" />
           </svg>
           <div className="flex flex-col leading-tight">
-            <a href="#carrito" className="text-xs font-semibold text-brand-dark hover:text-brand-deeper">
+            <NavLink to="/carrito" className="text-xs font-semibold text-brand-dark hover:text-brand-deeper">
               Ver carrito: {totalUnits} u.
-            </a>
+              <br />
             <span className="text-[15px] font-semibold">{formatMoney(total)}</span>
+             </NavLink>
           </div>
         </div>
       </div>
