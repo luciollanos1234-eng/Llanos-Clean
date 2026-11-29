@@ -1,0 +1,56 @@
+import { useCallback, useEffect, useState } from 'react';
+import { adminApi, ApiError, type SettingsPatch } from '../lib/api';
+import type { NewMovement, OrderStatus, ServerData } from '../types';
+
+/** Cada cuánto se vuelve a pedir el estado al servidor (para ver pedidos nuevos sin recargar). */
+const POLL_MS = 15_000;
+
+const messageOf = (error: unknown): string =>
+  error instanceof Error ? error.message : 'Ocurrió un error inesperado.';
+
+export function useAdminData() {
+  const [data, setData] = useState<ServerData | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  const refresh = useCallback(async () => {
+    try {
+      setData(await adminApi.getData());
+      setLoadError(null);
+    } catch (error) {
+      // Un 401 ya lo maneja AuthProvider (vuelve al login).
+      if (!(error instanceof ApiError && error.status === 401)) setLoadError(messageOf(error));
+    }
+  }, []);
+
+  useEffect(() => {
+    void refresh();
+    const timer = window.setInterval(() => void refresh(), POLL_MS);
+    const onFocus = () => void refresh();
+    window.addEventListener('focus', onFocus);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [refresh]);
+
+  /** Ejecuta una acción y adopta el estado actualizado que devuelve el servidor. Devuelve el error o null. */
+  const run = useCallback(async (action: () => Promise<ServerData>): Promise<string | null> => {
+    try {
+      setData(await action());
+      setLoadError(null);
+      return null;
+    } catch (error) {
+      return messageOf(error);
+    }
+  }, []);
+
+  const addMovement = useCallback((movement: NewMovement) => run(() => adminApi.addMovement(movement)), [run]);
+  const deleteMovement = useCallback((id: string) => run(() => adminApi.deleteMovement(id)), [run]);
+  const updateSettings = useCallback((patch: SettingsPatch) => run(() => adminApi.updateSettings(patch)), [run]);
+  const setOrderStatus = useCallback(
+    (id: string, status: OrderStatus, date?: string) => run(() => adminApi.setOrderStatus(id, status, date)),
+    [run],
+  );
+
+  return { data, loadError, refresh, addMovement, deleteMovement, updateSettings, setOrderStatus };
+}

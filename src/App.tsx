@@ -1,0 +1,33 @@
+import { lazy, Suspense } from 'react';
+import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import StorePage from '@/pages/StorePage';
+
+// El panel se carga aparte: los clientes de la tienda no descargan su código.
+const AdminPage = lazy(() => import('@/pages/AdminPage'));
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route path="/" element={<StorePage />} />
+        <Route
+          path="/admin"
+          element={
+            <Suspense fallback={<p className="p-8 text-muted">Cargando…</p>}>
+              <AdminPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/panel"
+          element={
+            <Suspense fallback={<p className="p-8 text-muted">Cargando…</p>}>
+              <AdminPage />
+            </Suspense>
+          }
+        />
+        <Route path="*" element={<StorePage />} />
+      </Routes>
+    </BrowserRouter>
+  );
+}

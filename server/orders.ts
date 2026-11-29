@@ -1,0 +1,142 @@
+import { randomUUID } from 'node:crypto';
+import { computeAccounting } from '../src/features/admin/lib/accounting';
+import { isIsoDate } from '../src/features/admin/lib/validation';
+import type { Movement, Order, OrderCustomer, OrderStatus, ServerData } from '../src/features/admin/types';
+import { finalPrice } from '../src/lib/pricing';
+import { PRODUCT_BY_ID } from './catalog';
+import { HttpError } from './errors';
+
+export interface OrderInput {
+  customer: OrderCustomer;
+  items: { productId: string; quantity: number }[];
+}
+
+export const ORDER_STATUSES: readonly OrderStatus[] = ['pending', 'completed', 'cancelled'];
+
+function readText(value: unknown, field: string, max: number, required: boolean): string {
+  const text = value === undefined || value === null ? '' : value;
+  if (typeof text !== 'string') throw new HttpError(400, `Campo inválido: ${field}.`);
+  const trimmed = text.trim();
+  if (required && !trimmed) throw new HttpError(400, `Falta completar: ${field}.`);
+  if (trimmed.length > max) throw new HttpError(400, `El campo ${field} es demasiado largo.`);
+  return trimmed;
+}
+
+/** Valida el pedido que llega de la tienda (dato no confiable). */
+export function parseOrderInput(raw: unknown): OrderInput {
+  if (typeof raw !== 'object' || raw === null) throw new HttpError(400, 'Pedido inválido.');
+  const body = raw as Record<string, unknown>;
+
+  const rawCustomer = (typeof body.customer === 'object' && body.customer !== null ? body.customer : {}) as Record<
+    string,
+    unknown
+  >;
+  const customer: OrderCustomer = {
+    name: readText(rawCustomer.name, 'nombre', 100, true),
+    address: readText(rawCustomer.address, 'dirección', 200, true),
+    city: readText(rawCustomer.city, 'localidad', 100, true),
+    notes: readText(rawCustomer.notes, 'notas', 500, false),
+  };
+
+  if (!Array.isArray(body.items) || body.items.length === 0 || body.items.length > 100) {
+    throw new HttpError(400, 'El pedido no tiene productos.');
+  }
+
+  const quantities = new Map<string, number>();
+  for (const rawItem of body.items as unknown[]) {
+    const item = (typeof rawItem === 'object' && rawItem !== null ? rawItem : {}) as Record<string, unknown>;
+    const { productId, quantity } = item;
+    if (typeof productId !== 'string' || !PRODUCT_BY_ID.has(productId)) {
+      throw new HttpError(400, 'El pedido incluye un producto inexistente.');
+    }
+    if (typeof quantity !== 'number' || !Number.isInteger(quantity) || quantity < 1 || quantity > 999) {
+      throw new HttpError(400, 'Cantidad inválida en el pedido.');
+    }
+    const merged = (quantities.get(productId) ?? 0) + quantity;
+    if (merged > 999) throw new HttpError(400, 'Cantidad inválida en el pedido.');
+    quantities.set(productId, merged);
+  }
+
+  return {
+    customer,
+    items: [...quantities].map(([productId, quantity]) => ({ productId, quantity })),
+  };
+}
+
+/** Crea el pedido pendiente con los precios vigentes del servidor. */
+export function createOrder(data: ServerData, input: OrderInput): Order {
+  const items = input.items.map(({ productId, quantity }) => {
+    const product = PRODUCT_BY_ID.get(productId);
+    if (!product) throw new HttpError(400, 'El pedido incluye un producto inexistente.');
+    return { productId, quantity, unitPrice: finalPrice(product) };
+  });
+
+  const order: Order = {
+    id: randomUUID(),
+    number: data.nextOrderNumber,
+    createdAt: Date.now(),
+    status: 'pending',
+    customer: input.customer,
+    items,
+    total: items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0),
+  };
+
+  data.nextOrderNumber += 1;
+  data.orders.push(order);
+  return order;
+}
+
+/**
+ * Cambia el estado de un pedido.
+ * - Al concretarlo se registran las ventas (descuentan stock y suman a ingresos y ganancias).
+ * - Al cancelarlo o volverlo a pendiente se quitan esas ventas y todo se recalcula.
+ */
+export function changeOrderStatus(
+  data: ServerData,
+  orderId: string,
+  status: OrderStatus,
+  date: string | undefined,
+): void {
+  const order = data.orders.find((candidate) => candidate.id === orderId);
+  if (!order) throw new HttpError(404, 'Pedido no encontrado.');
+  if (order.status === status) return;
+
+  data.movements = data.movements.filter((movement) => !(movement.type === 'sale' && movement.orderId === order.id));
+
+  if (status === 'completed') {
+    if (!isIsoDate(date)) throw new HttpError(400, 'Indicá la fecha de la venta.');
+
+    const { positions } = computeAccounting(data);
+    const shortages = order.items.flatMap((item) => {
+      const stock = positions.get(item.productId)?.stock ?? 0;
+      if (stock >= item.quantity) return [];
+      const name = PRODUCT_BY_ID.get(item.productId)?.name ?? item.productId;
+      return [`${name} (hay ${stock}, el pedido pide ${item.quantity})`];
+    });
+    if (shortages.length > 0) {
+      throw new HttpError(
+        409,
+        `No se puede concretar: falta stock de ${shortages.join('; ')}. Registrá una compra de stock primero.`,
+      );
+    }
+
+    for (const item of order.items) {
+      data.movements.push({
+        id: randomUUID(),
+        createdAt: Date.now(),
+        type: 'sale',
+        date,
+        productId: item.productId,
+        quantity: item.quantity,
+        unitPrice: item.unitPrice,
+        note: `Pedido #${order.number} · ${order.customer.name}`,
+        orderId: order.id,
+      } satisfies Movement);
+    }
+    order.completedAt = Date.now();
+  } else {
+    delete order.completedAt;
+  }
+
+  order.status = status;
+}
