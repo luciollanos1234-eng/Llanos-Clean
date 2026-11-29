@@ -1,4 +1,4 @@
-import { STORE } from '@/config';
+
 
 interface HeroProps {
   totalProducts: number;
