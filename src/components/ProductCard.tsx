@@ -70,6 +70,13 @@ export function ProductCard({ product, onAdd }: ProductCardProps) {
               text: product.name,
               timer: 1500,
               showConfirmButton: false,
+              width: "min(90vw, 26rem)",
+              padding: "1.25rem",
+              customClass: {
+                popup: "rounded-2xl",
+                title: "text-lg sm:text-xl",
+                htmlContainer: "break-words text-sm sm:text-base",
+              },
             });
           }}
           className="min-h-11 rounded-[10px] bg-brand text-sm font-semibold text-white transition-colors hover:bg-brand-dark"
