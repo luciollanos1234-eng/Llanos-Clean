@@ -12,8 +12,8 @@ interface HeaderProps {
 export function Header({ query, onQueryChange, totalUnits, total }: HeaderProps) {
   return (
     <header className="border-b border-line bg-white">
-      <div className="mx-auto flex max-w-[1280px] flex-wrap items-center gap-x-8 gap-y-4 px-6 py-4">
-        <div className="flex items-center gap-3">
+      <div className="mx-auto flex max-w-[1280px] flex-col items-center gap-4 px-4 py-4 sm:flex-row sm:flex-wrap sm:gap-x-8 sm:gap-y-4 sm:px-6">
+        <div className="flex w-full items-center justify-center gap-3 sm:w-auto">
           <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">
             <rect width="40" height="40" rx="10" fill="#0f766e" />
             <path d="M20 9c-4 6-8 9.5-8 14a8 8 0 0 0 16 0c0-4.5-4-8-8-14z" fill="#ffffff" />
@@ -25,7 +25,7 @@ export function Header({ query, onQueryChange, totalUnits, total }: HeaderProps)
         </div>
 
         <form
-          className="flex min-w-0 flex-[1_1_320px] gap-2"
+          className="flex w-full min-w-0 gap-2 sm:w-auto sm:flex-[1_1_320px]"
           role="search"
           onSubmit={(event) => event.preventDefault()}
         >
@@ -49,7 +49,7 @@ export function Header({ query, onQueryChange, totalUnits, total }: HeaderProps)
           Panel
         </Link> */}
 
-        <div className="flex min-h-12 items-center gap-3 rounded-[10px] bg-brand-soft px-4">
+        <div className="flex min-h-12 items-center justify-center gap-3 rounded-[10px] bg-brand-soft px-4">
           <svg
             width="22"
             height="22"

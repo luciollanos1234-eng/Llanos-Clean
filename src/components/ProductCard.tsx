@@ -1,7 +1,8 @@
-import { CATEGORY_BY_ID } from '@/data/categories';
-import { formatMoney } from '@/lib/format';
-import { finalPrice } from '@/lib/pricing';
-import type { Product } from '@/types';
+import { CATEGORY_BY_ID } from "@/data/categories";
+import { formatMoney } from "@/lib/format";
+import { finalPrice } from "@/lib/pricing";
+import type { Product } from "@/types";
+import Swal from "sweetalert2";
 
 interface ProductCardProps {
   product: Product;
@@ -13,10 +14,16 @@ export function ProductCard({ product, onAdd }: ProductCardProps) {
   const onOffer = product.discount > 0;
 
   return (
-    <article className="flex flex-col overflow-hidden rounded-2xl border border-line bg-white">
-      <div className={`relative flex h-[120px] flex-col justify-end gap-0.5 p-4 ${category.tile}`}>
-        <span className="text-xs font-semibold uppercase tracking-[0.06em] opacity-85">{category.label}</span>
-        <span className="font-display text-[30px] font-bold tracking-tight">{product.model}</span>
+    <article className="flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-white">
+      <div
+        className={`relative flex h-[120px] flex-col justify-end gap-0.5 p-4 ${category.tile}`}
+      >
+        <span className="text-xs font-semibold uppercase tracking-[0.06em] opacity-85">
+          {category.label}
+        </span>
+        <span className="font-display text-[30px] font-bold tracking-tight">
+          {product.model}
+        </span>
         {onOffer && (
           <span className="absolute right-3 top-3 rounded-full bg-offer px-2.5 py-1 text-xs font-semibold text-white">
             -{product.discount}%
@@ -26,23 +33,52 @@ export function ProductCard({ product, onAdd }: ProductCardProps) {
 
       <div className="flex flex-1 flex-col gap-2.5 p-4">
         <h3 className="text-base font-semibold leading-snug">{product.name}</h3>
-        <p className="text-[13px] leading-normal text-muted">{product.description}</p>
+        <p className="text-[13px] leading-normal text-muted">
+          {product.description}
+        </p>
         <div className="flex flex-wrap gap-1.5">
-          <span className="rounded-md bg-[#eef3f2] px-2 py-[3px] text-xs text-strong">{product.size}</span>
-          <span className="rounded-md bg-[#eef3f2] px-2 py-[3px] text-xs text-strong">Cód. {product.code}</span>
+          <span className="rounded-md bg-[#eef3f2] px-2 py-[3px] text-xs text-strong">
+            {product.size}
+          </span>
+          <span className="rounded-md bg-[#eef3f2] px-2 py-[3px] text-xs text-strong">
+            Cód. {product.code}
+          </span>
         </div>
 
         <div className="mt-auto flex flex-col gap-0.5 pt-1.5">
           {onOffer && (
-            <span className="text-[13px] text-[#566f6c] line-through">{formatMoney(product.price)}</span>
+            <span className="text-[13px] text-[#566f6c] line-through">
+              {formatMoney(product.price)}
+            </span>
           )}
-          <span className="font-display text-2xl font-bold">{formatMoney(finalPrice(product))}</span>
-          <span className="text-xs text-muted">Precio por unidad · IVA incl.</span>
+          <span className="font-display text-2xl font-bold">
+            {formatMoney(finalPrice(product))}
+          </span>
+          <span className="text-xs text-muted">
+            Precio por unidad · IVA incl.
+          </span>
         </div>
 
         <button
           type="button"
-          onClick={() => onAdd(product.id)}
+          onClick={() => {
+            onAdd(product.id);
+
+            void Swal.fire({
+              icon: "success",
+              title: "Agregado al carrito",
+              text: product.name,
+              timer: 1500,
+              showConfirmButton: false,
+              width: "min(90vw, 26rem)",
+              padding: "1.25rem",
+              customClass: {
+                popup: "rounded-2xl",
+                title: "text-lg sm:text-xl",
+                htmlContainer: "break-words text-sm sm:text-base",
+              },
+            });
+          }}
           className="min-h-11 rounded-[10px] bg-brand text-sm font-semibold text-white transition-colors hover:bg-brand-dark"
         >
           Agregar al pedido
