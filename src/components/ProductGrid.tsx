@@ -1,3 +1,4 @@
+import { CATEGORIES } from '@/data/categories';
 import type { Product } from '@/types';
 import { ProductCard } from './ProductCard';
 
@@ -17,10 +18,35 @@ export function ProductGrid({ products, onAdd }: ProductGridProps) {
   }
 
   return (
-    <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-5">
-      {products.map((product) => (
-        <ProductCard key={product.id} product={product} onAdd={onAdd} />
-      ))}
-    </div>
+    <>
+      <div className="hidden grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-5 md:grid">
+        {products.map((product) => (
+          <ProductCard key={product.id} product={product} onAdd={onAdd} />
+        ))}
+      </div>
+
+      <div className="space-y-7 md:hidden">
+        {CATEGORIES.map((category) => {
+          const categoryProducts = products.filter((product) => product.category === category.id);
+          if (categoryProducts.length === 0) return null;
+
+          return (
+            <section key={category.id} aria-label={category.label} className="min-w-0">
+              <h3 className="mb-3 font-display text-xl font-semibold">{category.label}</h3>
+              <div
+                className="-mx-6 flex snap-x snap-mandatory gap-4 overflow-x-auto px-6 pb-3"
+                aria-label={`Productos de ${category.label}`}
+              >
+                {categoryProducts.map((product) => (
+                  <div key={product.id} className="h-[440px] w-[82vw] max-w-[280px] shrink-0 snap-start">
+                    <ProductCard product={product} onAdd={onAdd} />
+                  </div>
+                ))}
+              </div>
+            </section>
+          );
+        })}
+      </div>
+    </>
   );
 }

@@ -14,7 +14,7 @@ export function ProductCard({ product, onAdd }: ProductCardProps) {
   const onOffer = product.discount > 0;
 
   return (
-    <article className="flex flex-col overflow-hidden rounded-2xl border border-line bg-white">
+    <article className="flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-white">
       <div
         className={`relative flex h-[120px] flex-col justify-end gap-0.5 p-4 ${category.tile}`}
       >
