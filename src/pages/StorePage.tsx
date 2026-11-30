@@ -1,4 +1,3 @@
-import { CartSection } from '@/components/CartSection';
 import { CatalogToolbar } from '@/components/CatalogToolbar';
 import { CategoryChips } from '@/components/CategoryChips';
 import { Footer } from '@/components/Footer';
@@ -47,14 +46,6 @@ export default function StorePage() {
         <ProductGrid products={catalog.items} onAdd={cart.add} />
       </main>
 
-      <CartSection
-        lines={cart.lines}
-        totalUnits={cart.totalUnits}
-        total={cart.total}
-        onQuantityChange={cart.setQuantity}
-        onRemove={cart.remove}
-        onOrderSent={cart.clear}
-      />
       <InfoSection />
       <Footer />
     </div>
