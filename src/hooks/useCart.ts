@@ -1,9 +1,36 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { finalPrice } from '@/lib/pricing';
 import type { CartItem, CartLine, Product } from '@/types';
 
+const CART_STORAGE_KEY = 'llanos-clean-cart';
+
+function loadCartItems(): CartItem[] {
+  try {
+    const storedItems = localStorage.getItem(CART_STORAGE_KEY);
+    if (!storedItems) return [];
+
+    const parsedItems: unknown = JSON.parse(storedItems);
+    if (!Array.isArray(parsedItems)) return [];
+
+    return parsedItems.filter(
+      (item): item is CartItem =>
+        typeof item === 'object'
+        && item !== null
+        && typeof (item as CartItem).productId === 'string'
+        && typeof (item as CartItem).quantity === 'number'
+        && (item as CartItem).quantity > 0,
+    );
+  } catch {
+    return [];
+  }
+}
+
 export function useCart(products: Product[]) {
-  const [items, setItems] = useState<CartItem[]>([]);
+  const [items, setItems] = useState<CartItem[]>(loadCartItems);
+
+  useEffect(() => {
+    localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(items));
+  }, [items]);
 
   const productById = useMemo(
     () => new Map(products.map((product) => [product.id, product])),
