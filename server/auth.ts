@@ -2,6 +2,7 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
 import type { Config } from './config';
 import { HttpError } from './errors';
+import { verifyAdminPassword } from './password';
 
 const COOKIE_NAME = 'admin_session';
 
@@ -95,14 +96,16 @@ export function createAuth(config: Config) {
       else next(new HttpError(401, 'Sesión no válida. Volvé a ingresar.'));
     },
 
-    login: (req: Request, res: Response): void => {
+    login: async (req: Request, res: Response): Promise<void> => {
       const ip = clientIp(req);
       if (loginLimiter.tooMany(ip)) {
         throw new HttpError(429, 'Demasiados intentos fallidos. Esperá un minuto.');
       }
       const body = (req.body ?? {}) as { user?: unknown; password?: unknown };
       const userOk = typeof body.user === 'string' && safeEqual(body.user, config.adminUser);
-      const passwordOk = typeof body.password === 'string' && safeEqual(body.password, config.adminPassword);
+      const passwordOk =
+        typeof body.password === 'string' &&
+        (await verifyAdminPassword(body.password, config.adminPasswordHash));
       if (!userOk || !passwordOk) {
         loginLimiter.record(ip);
         throw new HttpError(401, 'Usuario o contraseña incorrectos.');
