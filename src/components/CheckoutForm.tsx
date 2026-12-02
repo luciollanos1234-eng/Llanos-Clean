@@ -19,6 +19,8 @@ const fieldClass =
 
 export function CheckoutForm({ lines, totalUnits, total, onOrderSent }: CheckoutFormProps) {
   const [customer, setCustomer] = useState<CustomerData>(EMPTY_CUSTOMER);
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -28,7 +30,8 @@ export function CheckoutForm({ lines, totalUnits, total, onOrderSent }: Checkout
 
   const missing: string[] = [];
   if (lines.length === 0) missing.push('agregá al menos un producto');
-  if (!customer.name.trim()) missing.push('tu nombre');
+  if (!firstName.trim()) missing.push('tu nombre');
+  if (!lastName.trim()) missing.push('tu apellido');
   if (!customer.address.trim()) missing.push('la dirección de envío');
   if (!customer.city.trim()) missing.push('la localidad');
   const ready = missing.length === 0;
@@ -46,8 +49,12 @@ export function CheckoutForm({ lines, totalUnits, total, onOrderSent }: Checkout
     const popup = window.open('', '_blank');
     if (popup) popup.opener = null;
 
-    const orderNumber = await submitOrder(customer, lines);
-    const message = buildOrderMessage({ customer, lines, totalUnits, total, orderNumber });
+    const checkoutCustomer = {
+      ...customer,
+      name: `${firstName.trim()} ${lastName.trim()}`.trim(),
+    };
+    const orderNumber = await submitOrder(checkoutCustomer, lines);
+    const message = buildOrderMessage({ customer: checkoutCustomer, lines, totalUnits, total, orderNumber });
     const url = buildWhatsAppUrl(STORE.whatsappNumber, message);
 
     if (popup) popup.location.href = url;
@@ -81,15 +88,27 @@ export function CheckoutForm({ lines, totalUnits, total, onOrderSent }: Checkout
     >
       <h3 className="font-display text-xl font-semibold">Datos de envío</h3>
 
-      <label htmlFor="customer-name" className="text-sm font-semibold">
-        Nombre y apellido
+      <label htmlFor="customer-first-name" className="text-sm font-semibold">
+        Nombre
       </label>
       <input
-        id="customer-name"
+        id="customer-first-name"
         type="text"
-        autoComplete="name"
-        value={customer.name}
-        onChange={(event) => update('name')(event.target.value)}
+        autoComplete="given-name"
+        value={firstName}
+        onChange={(event) => setFirstName(event.target.value)}
+        className={`h-12 ${fieldClass}`}
+      />
+
+      <label htmlFor="customer-last-name" className="text-sm font-semibold">
+        Apellido
+      </label>
+      <input
+        id="customer-last-name"
+        type="text"
+        autoComplete="family-name"
+        value={lastName}
+        onChange={(event) => setLastName(event.target.value)}
         className={`h-12 ${fieldClass}`}
       />
 
