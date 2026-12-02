@@ -1,10 +1,11 @@
 import 'dotenv/config';
 import { resolve } from 'node:path';
+import { isValidAdminPasswordHash } from './password';
 
 export interface Config {
   port: number;
   adminUser: string;
-  adminPassword: string;
+  adminPasswordHash: string;
   sessionSecret: string;
   sessionHours: number;
   dataFile: string;
@@ -17,11 +18,13 @@ export function loadConfig(): Config {
   const errors: string[] = [];
 
   const adminUser = (process.env.ADMIN_USER ?? 'admin').trim();
-  const adminPassword = process.env.ADMIN_PASSWORD ?? '';
+  const adminPasswordHash = process.env.ADMIN_PASSWORD_HASH ?? '';
   const sessionSecret = process.env.SESSION_SECRET ?? '';
 
   if (!adminUser) errors.push('ADMIN_USER no puede estar vacío.');
-  if (adminPassword.length < 8) errors.push('ADMIN_PASSWORD es obligatoria y debe tener al menos 8 caracteres.');
+  if (!isValidAdminPasswordHash(adminPasswordHash)) {
+    errors.push('ADMIN_PASSWORD_HASH no es un hash bcrypt válido. Generalo con: npm run hash:admin-password');
+  }
   if (sessionSecret.length < 32) {
     errors.push(
       'SESSION_SECRET es obligatoria (mín. 32 caracteres). Generala con: node -p "require(\'crypto\').randomBytes(32).toString(\'hex\')"',
@@ -39,7 +42,7 @@ export function loadConfig(): Config {
   return {
     port: Number(process.env.PORT ?? 3001),
     adminUser,
-    adminPassword,
+    adminPasswordHash,
     sessionSecret,
     sessionHours: Number.isFinite(sessionHours) && sessionHours > 0 ? sessionHours : 8,
     dataFile: resolve(process.env.DATA_FILE ?? 'server/data/db.json'),
