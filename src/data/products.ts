@@ -48,6 +48,17 @@ const ROWS: Row[] = [
   ['desinfeccion', 'Amonio cuaternario', 'AC-730', '7004', 'Bidón 5 L', 13900, 0, 'Desinfectante de uso profesional para superficies.'],
   ['desinfeccion', 'Jabón líquido de manos', 'JM-740', '7005', 'Doypack 1 L', 3800, 0, 'Aroma neutro y pH balanceado.'],
   ['desinfeccion', 'Barbijos descartables', 'BD-750', '7006', 'Caja x 50', 4200, 0, 'Tres capas, con elástico y clip nasal.'],
+
+  ['piscina', 'Cloro granulado para piscinas', 'CG-800', '8001', 'Bolsa 5 kg', 11200, 0, 'Para desinfección y mantenimiento del agua.'],
+  ['piscina', 'Kit de prueba de cloro y pH', 'KP-810', '8002', 'Kit completo', 6500, 0, 'Incluye reactivos y comparador de colores.'],
+  ['piscina', 'Floculante líquido', 'FL-820', '8003', 'Botella 1 L', 4800, 0, 'Acelera la sedimentación de partículas en suspensión.'],
+  ['piscina', 'Red para limpieza de superficie', 'RS-830', '8004', 'Red con mango telescópico', 3900, 0, 'Para retirar hojas e insectos del agua.'],
+  ['piscina', 'Cepillo para paredes y fondo', 'CB-840', '8005', 'Cepillo con cerdas resistentes', 5200, 0, 'Ideal para eliminar algas y suciedad adherida.'],
+
+  ['venenos', 'Insecticida en aerosol', 'IA-900', '9001', 'Aerosol 360 ml', 3200, 0, 'Elimina moscas, mosquitos y cucarachas.'],
+  ['venenos', 'Cebo para cucarachas', 'CC-910', '9002', 'Caja x 6 unidades', 2800, 0, 'Gel listo para usar, atrayente y efectivo.'],
+  ['venenos', 'Cebo para ratas y ratones', 'CR-920', '9003', 'Bolsa x 500 g', 4500, 0, 'Bloque de cebo envenenado, seguro para uso doméstico.'],
+  ['venenos', 'Insecticida líquido concentrado', 'IL-930', '9004', 'Botella 1 L', 5200, 0, 'Diluir según indicaciones para uso en interiores y exteriores.'],
 ];
 
 export const PRODUCTS: Product[] = ROWS.map(
