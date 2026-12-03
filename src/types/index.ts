@@ -5,7 +5,12 @@ export type CategoryId =
   | 'ropa'
   | 'utensilios'
   | 'papel'
-  | 'desinfeccion';
+  | 'desinfeccion'
+  | 'piscina'
+  | 'venenos'
+  
+
+
 
 export type CategoryFilter = CategoryId | 'all';
 
