@@ -25,6 +25,7 @@ export function buildOrderMessage({ customer, lines, totalUnits, total, orderNum
     '',
     `Cantidad total: ${totalUnits} unidades`,
     `Total a cobrar: ${formatMoney(total)} (envío a coordinar)`,
+    `Volvé a comprar: ${window.location.origin}`,
   ];
 
   if (customer.notes.trim()) {
