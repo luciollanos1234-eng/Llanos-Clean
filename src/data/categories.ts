@@ -8,6 +8,8 @@ export const CATEGORIES: Category[] = [
   { id: 'utensilios', label: 'Utensilios', tile: 'bg-[#e6efd3] text-[#34450f]' },
   { id: 'papel', label: 'Papel y descartables', tile: 'bg-[#f5e3e0] text-[#6a2a22]' },
   { id: 'desinfeccion', label: 'Desinfección', tile: 'bg-[#d9eef7] text-[#0f4258]' },
+  { id: 'piscina', label: 'Piscina', tile: 'bg-[#f5f5f5] text-[#333]' },
+  { id: 'venenos', label: 'Venenos', tile: 'bg-[#f5e3e0] text-[#6a2a22]' },
 ];
 
 export const CATEGORY_BY_ID = Object.fromEntries(
