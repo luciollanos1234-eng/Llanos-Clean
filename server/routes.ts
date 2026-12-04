@@ -4,8 +4,9 @@ import { computeAccounting } from '../src/features/admin/lib/accounting';
 import { isIsoDate, parseNewMovement } from '../src/features/admin/lib/validation';
 import type { Movement, OrderStatus } from '../src/features/admin/types';
 import { clientIp, createLimiter, type Auth } from './auth';
-import { CatalogStore, parseCategoryDraft, parseProductDraft } from './catalog';
-import type { Store } from './db';
+import { parseCategoryDraft, parseProductDraft } from './catalog';
+import type { CatalogRepository } from './catalog';
+import type { DataStore } from './db';
 import { HttpError } from './errors';
 import { changeOrderStatus, createOrder, ORDER_STATUSES, parseOrderInput } from './orders';
 
@@ -18,7 +19,7 @@ const wrap =
       .catch(next);
   };
 
-export function createRouter(store: Store, catalog: CatalogStore, auth: Auth): Router {
+export function createRouter(store: DataStore, catalog: CatalogRepository, auth: Auth): Router {
   const router = Router();
   const orderLimiter = createLimiter(15, 60 * 60_000);
   const adminData = () => ({ ...store.get(), ...catalog.get() });
