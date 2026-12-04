@@ -4,7 +4,7 @@ import { computeAccounting } from '../src/features/admin/lib/accounting';
 import { isIsoDate, parseNewMovement } from '../src/features/admin/lib/validation';
 import type { Movement, OrderStatus } from '../src/features/admin/types';
 import { clientIp, createLimiter, type Auth } from './auth';
-import { CatalogStore, parseProductDraft } from './catalog';
+import { CatalogStore, parseCategoryDraft, parseProductDraft } from './catalog';
 import type { Store } from './db';
 import { HttpError } from './errors';
 import { changeOrderStatus, createOrder, ORDER_STATUSES, parseOrderInput } from './orders';
@@ -21,14 +21,15 @@ const wrap =
 export function createRouter(store: Store, catalog: CatalogStore, auth: Auth): Router {
   const router = Router();
   const orderLimiter = createLimiter(15, 60 * 60_000);
-  const adminData = () => ({ ...store.get(), products: catalog.get() });
+  const adminData = () => ({ ...store.get(), ...catalog.get() });
 
   router.get('/health', (_req, res) => {
     res.json({ ok: true });
   });
   router.get('/products', (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
-    res.json(catalog.get().filter((product) => product.active));
+    const data = catalog.get();
+    res.json({ categories: data.categories, products: data.products.filter((product) => product.active) });
   });
 
   // ---- Público: la tienda envía el pedido acá ----
@@ -37,9 +38,9 @@ export function createRouter(store: Store, catalog: CatalogStore, auth: Auth): R
     wrap(async (req, res) => {
       const ip = clientIp(req);
       if (orderLimiter.tooMany(ip)) throw new HttpError(429, 'Demasiados pedidos. Probá de nuevo más tarde.');
-      const input = parseOrderInput(req.body, catalog.get());
+      const input = parseOrderInput(req.body, catalog.get().products);
       orderLimiter.record(ip);
-      const order = await store.update((data) => createOrder(data, input, catalog.get()));
+      const order = await store.update((data) => createOrder(data, input, catalog.get().products));
       res.status(201).json({ number: order.number });
     }),
   );
@@ -60,10 +61,39 @@ export function createRouter(store: Store, catalog: CatalogStore, auth: Auth): R
   });
 
   admin.post(
+    '/categories',
+    wrap(async (req, res) => {
+      const draft = parseCategoryDraft(req.body, catalog.get().categories);
+      await catalog.createCategory(draft);
+      res.status(201).json(adminData());
+    }),
+  );
+
+  admin.put(
+    '/categories/:id',
+    wrap(async (req, res) => {
+      const id = String(req.params.id);
+      const categories = catalog.get().categories;
+      const draft = parseCategoryDraft(req.body, categories, id);
+      await catalog.editCategory(id, draft);
+      res.json(adminData());
+    }),
+  );
+
+  admin.delete(
+    '/categories/:id',
+    wrap(async (req, res) => {
+      await catalog.deleteCategory(String(req.params.id));
+      res.json(adminData());
+    }),
+  );
+
+  admin.post(
     '/products',
     wrap(async (req, res) => {
-      const draft = parseProductDraft(req.body, catalog.get());
-      await catalog.create(draft);
+      const current = catalog.get();
+      const draft = parseProductDraft(req.body, current.products, current.categories);
+      await catalog.createProduct(draft);
       res.status(201).json(adminData());
     }),
   );
@@ -72,9 +102,9 @@ export function createRouter(store: Store, catalog: CatalogStore, auth: Auth): R
     '/products/:id',
     wrap(async (req, res) => {
       const id = String(req.params.id);
-      const products = catalog.get();
-      const draft = parseProductDraft(req.body, products, id);
-      await catalog.edit(id, draft);
+      const current = catalog.get();
+      const draft = parseProductDraft(req.body, current.products, current.categories, id);
+      await catalog.editProduct(id, draft);
       res.json(adminData());
     }),
   );
@@ -82,7 +112,7 @@ export function createRouter(store: Store, catalog: CatalogStore, auth: Auth): R
   admin.post(
     '/movements',
     wrap(async (req, res) => {
-      const productIds = new Set(catalog.get().map((product) => product.id));
+      const productIds = new Set(catalog.get().products.map((product) => product.id));
       const parsed = parseNewMovement(req.body, productIds);
       if (!parsed) throw new HttpError(400, 'Movimiento inválido. Revisá los campos.');
 
@@ -133,7 +163,7 @@ export function createRouter(store: Store, catalog: CatalogStore, auth: Auth): R
           if (typeof body.minStock !== 'object' || body.minStock === null) {
             throw new HttpError(400, 'Stock mínimo inválido.');
           }
-          const productIds = new Set(catalog.get().map((product) => product.id));
+          const productIds = new Set(catalog.get().products.map((product) => product.id));
           for (const [productId, value] of Object.entries(body.minStock)) {
             if (!productIds.has(productId) || typeof value !== 'number' || !Number.isInteger(value) || value < 0) {
               throw new HttpError(400, 'Stock mínimo inválido.');
@@ -154,7 +184,7 @@ export function createRouter(store: Store, catalog: CatalogStore, auth: Auth): R
       const status = body.status as OrderStatus;
       if (!ORDER_STATUSES.includes(status)) throw new HttpError(400, 'Estado inválido.');
       const date = typeof body.date === 'string' ? body.date : undefined;
-      await store.update((data) => changeOrderStatus(data, id, status, date, catalog.get()));
+      await store.update((data) => changeOrderStatus(data, id, status, date, catalog.get().products));
       res.json(adminData());
     }),
   );

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { ProductDraft } from '@/types';
+import type { CategoryDraft, ProductDraft } from '@/types';
 import { adminApi, ApiError, type SettingsPatch } from '../lib/api';
 import type { AdminSnapshot, NewMovement, OrderStatus } from '../types';
 
@@ -46,6 +46,12 @@ export function useAdminData() {
   }, []);
 
   const addMovement = useCallback((movement: NewMovement) => run(() => adminApi.addMovement(movement)), [run]);
+  const addCategory = useCallback((category: CategoryDraft) => run(() => adminApi.addCategory(category)), [run]);
+  const editCategory = useCallback(
+    (id: string, category: CategoryDraft) => run(() => adminApi.editCategory(id, category)),
+    [run],
+  );
+  const deleteCategory = useCallback((id: string) => run(() => adminApi.deleteCategory(id)), [run]);
   const addProduct = useCallback((product: ProductDraft) => run(() => adminApi.addProduct(product)), [run]);
   const editProduct = useCallback(
     (id: string, product: ProductDraft) => run(() => adminApi.editProduct(id, product)),
@@ -58,5 +64,18 @@ export function useAdminData() {
     [run],
   );
 
-  return { data, loadError, refresh, addProduct, editProduct, addMovement, deleteMovement, updateSettings, setOrderStatus };
+  return {
+    data,
+    loadError,
+    refresh,
+    addCategory,
+    editCategory,
+    deleteCategory,
+    addProduct,
+    editProduct,
+    addMovement,
+    deleteMovement,
+    updateSettings,
+    setOrderStatus,
+  };
 }

@@ -1,21 +1,17 @@
-import { CATEGORIES } from '@/data/categories';
-import type { CategoryFilter } from '@/types';
+import type { Category, CategoryFilter } from '@/types';
 
 interface CategoryChipsProps {
   selected: CategoryFilter;
+  categories: Category[];
   counts: Record<CategoryFilter, number>;
   onSelect: (category: CategoryFilter) => void;
 }
 
-const OPTIONS: { id: CategoryFilter; label: string }[] = [
-  { id: 'all', label: 'Todas' },
-  ...CATEGORIES.map(({ id, label }) => ({ id, label })),
-];
-
-export function CategoryChips({ selected, counts, onSelect }: CategoryChipsProps) {
+export function CategoryChips({ selected, categories, counts, onSelect }: CategoryChipsProps) {
+  const options = [{ id: 'all' as const, label: 'Todas' }, ...categories];
   return (
     <div className="flex flex-wrap gap-2" role="group" aria-label="Categorías">
-      {OPTIONS.map(({ id, label }) => {
+      {options.map(({ id, label }) => {
         const active = selected === id;
         return (
           <button

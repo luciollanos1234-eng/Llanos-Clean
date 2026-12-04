@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { Product } from '@/types';
+import type { Category, Product } from '@/types';
 import { ApiError, catalogApi } from '@/features/admin/lib/api';
 
 const REFRESH_MS = 30_000;
@@ -9,12 +9,15 @@ const messageOf = (error: unknown): string =>
 
 export function useProducts() {
   const [products, setProducts] = useState<Product[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     try {
-      setProducts(await catalogApi.getProducts());
+      const catalog = await catalogApi.getProducts();
+      setProducts(catalog.products);
+      setCategories(catalog.categories);
       setError(null);
     } catch (reason) {
       setError(reason instanceof ApiError ? reason.message : messageOf(reason));
@@ -33,5 +36,5 @@ export function useProducts() {
     };
   }, [refresh]);
 
-  return { products, loading, error, refresh };
+  return { categories, products, loading, error, refresh };
 }

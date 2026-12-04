@@ -1,18 +1,18 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { CATEGORIES } from '@/data/categories';
 import { formatMoney } from '@/lib/format';
 import { finalPrice } from '@/lib/pricing';
-import type { CategoryId, Product, ProductDraft } from '@/types';
+import type { Category, CategoryId, Product, ProductDraft } from '@/types';
 import { cardClass, inputClass, labelClass, primaryButton, secondaryButton, tdClass, thClass } from '../ui';
 
 interface ProductsTabProps {
   products: Product[];
+  categories: Category[];
   onAdd: (product: ProductDraft) => Promise<string | null>;
   onEdit: (id: string, product: ProductDraft) => Promise<string | null>;
 }
 
-const emptyDraft = (): ProductDraft => ({
-  category: 'pisos',
+const emptyDraft = (categories: Category[]): ProductDraft => ({
+  category: categories[0]?.id ?? '',
   name: '',
   model: '',
   code: '',
@@ -28,10 +28,10 @@ function draftFromProduct(product: Product): ProductDraft {
   return draft;
 }
 
-export function ProductsTab({ products, onAdd, onEdit }: ProductsTabProps) {
+export function ProductsTab({ products, categories, onAdd, onEdit }: ProductsTabProps) {
   const [query, setQuery] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [draft, setDraft] = useState<ProductDraft>(emptyDraft);
+  const [draft, setDraft] = useState<ProductDraft>(() => emptyDraft(categories));
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -46,7 +46,7 @@ export function ProductsTab({ products, onAdd, onEdit }: ProductsTabProps) {
 
   const reset = () => {
     setEditingId(null);
-    setDraft(emptyDraft());
+    setDraft(emptyDraft(categories));
     setError(null);
   };
 
@@ -92,7 +92,7 @@ export function ProductsTab({ products, onAdd, onEdit }: ProductsTabProps) {
           <div className="flex flex-col gap-1">
             <label htmlFor="product-category" className={labelClass}>Categoría</label>
             <select id="product-category" value={draft.category} onChange={(e) => setDraft({ ...draft, category: e.target.value as CategoryId })} className={inputClass}>
-              {CATEGORIES.map((category) => <option key={category.id} value={category.id}>{category.label}</option>)}
+              {categories.map((category) => <option key={category.id} value={category.id}>{category.label}</option>)}
             </select>
           </div>
           <div className="flex flex-col gap-1">

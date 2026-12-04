@@ -6,7 +6,6 @@ import { Hero } from '@/components/Hero';
 import { InfoSection } from '@/components/InfoSection';
 import { ProductGrid } from '@/components/ProductGrid';
 import { TopBar } from '@/components/TopBar';
-import { CATEGORIES, CATEGORY_BY_ID } from '@/data/categories';
 import { useCart } from '@/hooks/useCart';
 import { useCatalog } from '@/hooks/useCatalog';
 import { useProducts } from '@/hooks/useProducts';
@@ -14,12 +13,15 @@ import { useProducts } from '@/hooks/useProducts';
 export default function StorePage() {
   const productsData = useProducts();
   const products = productsData.products;
-  const catalog = useCatalog(products);
+  const categories = productsData.categories;
+  const catalog = useCatalog(products, categories);
   const cart = useCart(products);
   const totalOffers = products.filter((product) => product.discount > 0).length;
 
   const heading =
-    catalog.category === 'all' ? 'Todos los productos' : CATEGORY_BY_ID[catalog.category].label;
+    catalog.category === 'all'
+      ? 'Todos los productos'
+      : categories.find((category) => category.id === catalog.category)?.label ?? 'Todos los productos';
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -33,7 +35,7 @@ export default function StorePage() {
       <Hero
         totalProducts={products.length}
         totalOffers={totalOffers}
-        totalCategories={CATEGORIES.length}
+        totalCategories={categories.length}
       />
 
       <main id="catalogo" className="mx-auto flex w-full max-w-[1280px] flex-col gap-6 px-6 py-10">
@@ -49,14 +51,19 @@ export default function StorePage() {
           <p className="py-12 text-center text-sm text-muted">No hay productos publicados en este momento.</p>
         ) : (
           <>
-            <CategoryChips selected={catalog.category} counts={catalog.counts} onSelect={catalog.setCategory} />
+            <CategoryChips
+              selected={catalog.category}
+              categories={categories}
+              counts={catalog.counts}
+              onSelect={catalog.setCategory}
+            />
             <CatalogToolbar
               heading={heading}
               resultCount={catalog.items.length}
               sort={catalog.sort}
               onSortChange={catalog.setSort}
             />
-            <ProductGrid products={catalog.items} onAdd={cart.add} />
+            <ProductGrid products={catalog.items} categories={categories} onAdd={cart.add} />
           </>
         )}
       </main>
