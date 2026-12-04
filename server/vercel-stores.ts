@@ -1,4 +1,4 @@
-import catalogSeed from './data/products.json';
+import catalogSeed from './data/products.json' with { type: 'json' };
 import type { ProductCatalog } from '../src/types';
 import { CatalogStore, parseCatalog } from './catalog.js';
 import { readPrivateJson, writePrivateJson } from './blob-storage.js';
