@@ -1,12 +1,12 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import express, { type NextFunction, type Request, type Response } from 'express';
-import { createAuth } from './auth';
+import { createAuth } from './auth.js';
 import type { Config } from './config';
 import type { DataStore } from './db';
 import type { CatalogRepository } from './catalog';
-import { HttpError } from './errors';
-import { createRouter } from './routes';
+import { HttpError } from './errors.js';
+import { createRouter } from './routes.js';
 
 export function createApp(config: Config, store: DataStore, catalog: CatalogRepository, serveFrontend = true) {
   const app = express();

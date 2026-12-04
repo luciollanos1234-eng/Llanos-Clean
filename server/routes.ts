@@ -1,14 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { Router, type NextFunction, type Request, type RequestHandler, type Response } from 'express';
-import { computeAccounting } from '../src/features/admin/lib/accounting';
-import { isIsoDate, parseNewMovement } from '../src/features/admin/lib/validation';
+import { computeAccounting } from '../src/features/admin/lib/accounting.js';
+import { isIsoDate, parseNewMovement } from '../src/features/admin/lib/validation.js';
 import type { Movement, OrderStatus } from '../src/features/admin/types';
-import { clientIp, createLimiter, type Auth } from './auth';
-import { parseCategoryDraft, parseProductDraft } from './catalog';
+import { clientIp, createLimiter, type Auth } from './auth.js';
+import { parseCategoryDraft, parseProductDraft } from './catalog.js';
 import type { CatalogRepository } from './catalog';
 import type { DataStore } from './db';
-import { HttpError } from './errors';
-import { changeOrderStatus, createOrder, ORDER_STATUSES, parseOrderInput } from './orders';
+import { HttpError } from './errors.js';
+import { changeOrderStatus, createOrder, ORDER_STATUSES, parseOrderInput } from './orders.js';
 
 /** Permite handlers async: cualquier error pasa al manejador de errores de Express. */
 const wrap =

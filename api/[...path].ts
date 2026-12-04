@@ -1,7 +1,7 @@
 import type { Request, Response } from 'express';
-import { createApp } from '../server/app';
-import { loadConfig } from '../server/config';
-import { openVercelCatalogStore, openVercelDataStore } from '../server/vercel-stores';
+import { createApp } from '../server/app.js';
+import { loadConfig } from '../server/config.js';
+import { openVercelCatalogStore, openVercelDataStore } from '../server/vercel-stores.js';
 
 export const config = {
   api: {

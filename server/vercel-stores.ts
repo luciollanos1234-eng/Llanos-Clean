@@ -1,8 +1,8 @@
 import catalogSeed from './data/products.json';
 import type { ProductCatalog } from '../src/types';
-import { CatalogStore, parseCatalog } from './catalog';
-import { readPrivateJson, writePrivateJson } from './blob-storage';
-import { emptyServerData, parseServerData, Store } from './db';
+import { CatalogStore, parseCatalog } from './catalog.js';
+import { readPrivateJson, writePrivateJson } from './blob-storage.js';
+import { emptyServerData, parseServerData, Store } from './db.js';
 import type { ServerData } from '../src/features/admin/types';
 
 const DATA_PATH = 'llanos-clean/admin-data.json';

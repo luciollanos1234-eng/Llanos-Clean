@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import { CATEGORY_COLORS, type Category, type CategoryDraft, type Product, type ProductCatalog, type ProductDraft } from '../src/types';
-import { HttpError } from './errors';
+import { CATEGORY_COLORS, type Category, type CategoryDraft, type Product, type ProductCatalog, type ProductDraft } from '../src/types/index.js';
+import { HttpError } from './errors.js';
 
 const MAX_PRICE = 10_000_000_000;
 const CATEGORY_COLOR_SET = new Set<string>(CATEGORY_COLORS);
