@@ -1,7 +1,7 @@
-import { createApp } from './app';
-import { loadConfig } from './config';
-import { Store } from './db';
-import { CatalogStore } from './catalog';
+import { createApp } from './app.js';
+import { loadConfig } from './config.js';
+import { Store } from './db.js';
+import { CatalogStore } from './catalog.js';
 
 const config = loadConfig();
 const store = await Store.open(config.dataFile);

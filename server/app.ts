@@ -1,14 +1,14 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import express, { type NextFunction, type Request, type Response } from 'express';
-import { createAuth } from './auth';
+import { createAuth } from './auth.js';
 import type { Config } from './config';
-import type { Store } from './db';
-import type { CatalogStore } from './catalog';
-import { HttpError } from './errors';
-import { createRouter } from './routes';
+import type { DataStore } from './db';
+import type { CatalogRepository } from './catalog';
+import { HttpError } from './errors.js';
+import { createRouter } from './routes.js';
 
-export function createApp(config: Config, store: Store, catalog: CatalogStore) {
+export function createApp(config: Config, store: DataStore, catalog: CatalogRepository, serveFrontend = true) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', config.trustProxy ? 1 : false);
@@ -65,7 +65,7 @@ export function createApp(config: Config, store: Store, catalog: CatalogStore) {
 
   // En producción el mismo servidor entrega la tienda compilada (npm run build).
   const indexFile = join(config.distDir, 'index.html');
-  if (existsSync(indexFile)) {
+  if (serveFrontend && existsSync(indexFile)) {
     app.use(express.static(config.distDir));
     app.get('*', (_req, res) => {
       res.sendFile(indexFile);

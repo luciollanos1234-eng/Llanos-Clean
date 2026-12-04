@@ -1,7 +1,13 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import type { ServerData } from '../src/features/admin/types';
-import { todayISO } from '../src/lib/format';
+import { todayISO } from '../src/lib/format.js';
+
+export interface DataStore {
+  get(): ServerData;
+  refresh(): Promise<void>;
+  update<T>(change: (draft: ServerData) => T): Promise<T>;
+}
 
 export function emptyServerData(): ServerData {
   return {
@@ -13,7 +19,7 @@ export function emptyServerData(): ServerData {
   };
 }
 
-function assertShape(raw: unknown): ServerData {
+export function parseServerData(raw: unknown): ServerData {
   const data = raw as Partial<ServerData> | null;
   if (
     !data ||
@@ -37,18 +43,19 @@ async function persist(file: string, data: ServerData): Promise<void> {
 }
 
 /** Base de datos en un archivo JSON. Las escrituras se encolan para que no se pisen. */
-export class Store {
+export class Store implements DataStore {
   private queue: Promise<unknown> = Promise.resolve();
 
   private constructor(
     private data: ServerData,
-    private readonly file: string,
+    private readonly persistData: (data: ServerData) => Promise<void>,
+    private readonly readData: (() => Promise<ServerData>) | null,
   ) {}
 
   static async open(file: string): Promise<Store> {
     let data: ServerData;
     try {
-      data = assertShape(JSON.parse(await readFile(file, 'utf8')));
+      data = parseServerData(JSON.parse(await readFile(file, 'utf8')));
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
         // Archivo existente pero ilegible: se frena en vez de pisarlo con uno vacío.
@@ -57,11 +64,35 @@ export class Store {
       data = emptyServerData();
       await persist(file, data);
     }
-    return new Store(data, file);
+    return new Store(data, (next) => persist(file, next), async () => {
+      try {
+        return parseServerData(JSON.parse(await readFile(file, 'utf8')));
+      } catch (error) {
+        throw new Error(`No se pudo leer ${file}: ${(error as Error).message}`);
+      }
+    });
+  }
+
+  static fromRemote(
+    data: ServerData,
+    persistData: (data: ServerData) => Promise<void>,
+    readData: () => Promise<ServerData>,
+  ): Store {
+    return new Store(parseServerData(data), persistData, readData);
   }
 
   get(): ServerData {
     return this.data;
+  }
+
+  refresh(): Promise<void> {
+    const readData = this.readData;
+    if (!readData) return Promise.resolve();
+    const run = this.queue.then(async () => {
+      this.data = parseServerData(await readData());
+    });
+    this.queue = run.catch(() => undefined);
+    return run;
   }
 
   /**
@@ -72,7 +103,7 @@ export class Store {
     const run = this.queue.then(async () => {
       const draft = structuredClone(this.data);
       const result = change(draft);
-      await persist(this.file, draft);
+      await this.persistData(draft);
       this.data = draft;
       return result;
     });

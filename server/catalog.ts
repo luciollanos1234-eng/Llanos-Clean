@@ -1,13 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import { CATEGORY_COLORS, type Category, type CategoryDraft, type Product, type ProductCatalog, type ProductDraft } from '../src/types';
-import { HttpError } from './errors';
+import { CATEGORY_COLORS, type Category, type CategoryDraft, type Product, type ProductCatalog, type ProductDraft } from '../src/types/index.js';
+import { HttpError } from './errors.js';
 
 const MAX_PRICE = 10_000_000_000;
 const CATEGORY_COLOR_SET = new Set<string>(CATEGORY_COLORS);
 
-function assertCatalog(raw: unknown): ProductCatalog {
+export function parseCatalog(raw: unknown): ProductCatalog {
   if (typeof raw !== 'object' || raw === null) throw new Error('El archivo del catálogo tiene un formato inválido.');
   const data = raw as { categories?: unknown; products?: unknown };
   if (!Array.isArray(data.categories) || !Array.isArray(data.products)) {
@@ -83,6 +83,16 @@ function persist(file: string, catalog: ProductCatalog): Promise<void> {
   });
 }
 
+export interface CatalogRepository {
+  get(): ProductCatalog;
+  refresh(): Promise<void>;
+  createProduct(draft: ProductDraft): Promise<ProductCatalog>;
+  editProduct(id: string, draft: ProductDraft): Promise<ProductCatalog>;
+  createCategory(draft: CategoryDraft): Promise<ProductCatalog>;
+  editCategory(id: string, draft: CategoryDraft): Promise<ProductCatalog>;
+  deleteCategory(id: string): Promise<ProductCatalog>;
+}
+
 function readText(body: Record<string, unknown>, field: string, max: number): string {
   const value = body[field];
   if (typeof value !== 'string') throw new HttpError(400, `Campo inválido: ${field}.`);
@@ -154,20 +164,41 @@ export function parseCategoryDraft(raw: unknown, current: Category[], excludeId?
   return { label, color: color as CategoryDraft['color'] };
 }
 
-export class CatalogStore {
+export class CatalogStore implements CatalogRepository {
   private queue: Promise<unknown> = Promise.resolve();
 
   private constructor(
     private catalog: ProductCatalog,
-    private readonly file: string,
+    private readonly persistCatalog: (catalog: ProductCatalog) => Promise<void>,
+    private readonly readCatalog: (() => Promise<ProductCatalog>) | null,
   ) {}
 
   static async open(file: string): Promise<CatalogStore> {
-    return new CatalogStore(assertCatalog(JSON.parse(await readFile(file, 'utf8'))), file);
+    const read = async () => parseCatalog(JSON.parse(await readFile(file, 'utf8')));
+    const catalog = await read();
+    return new CatalogStore(catalog, (next) => persist(file, next), read);
+  }
+
+  static fromRemote(
+    catalog: ProductCatalog,
+    persistCatalog: (catalog: ProductCatalog) => Promise<void>,
+    readCatalog: () => Promise<ProductCatalog>,
+  ): CatalogStore {
+    return new CatalogStore(parseCatalog(catalog), persistCatalog, readCatalog);
   }
 
   get(): ProductCatalog {
     return structuredClone(this.catalog);
+  }
+
+  refresh(): Promise<void> {
+    const readCatalog = this.readCatalog;
+    if (!readCatalog) return Promise.resolve();
+    const run = this.queue.then(async () => {
+      this.catalog = parseCatalog(await readCatalog());
+    });
+    this.queue = run.catch(() => undefined);
+    return run;
   }
 
   createProduct(draft: ProductDraft): Promise<ProductCatalog> {
@@ -240,7 +271,7 @@ export class CatalogStore {
     const run = this.queue.then(async () => {
       const draft = structuredClone(this.catalog);
       change(draft);
-      await persist(this.file, draft);
+      await this.persistCatalog(draft);
       this.catalog = draft;
       return this.get();
     });

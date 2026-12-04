@@ -1,8 +1,8 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
 import type { Config } from './config';
-import { HttpError } from './errors';
-import { verifyAdminPassword } from './password';
+import { HttpError } from './errors.js';
+import { verifyAdminPassword } from './password.js';
 
 const COOKIE_NAME = 'admin_session';
 
