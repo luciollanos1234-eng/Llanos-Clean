@@ -2,7 +2,7 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
 import type { Config } from './config';
 import { HttpError } from './errors.js';
-import { verifyAdminPassword } from './password.js';
+import { isValidAdminPasswordHash, verifyAdminPassword } from './password.js';
 
 const COOKIE_NAME = 'admin_session';
 
@@ -97,6 +97,9 @@ export function createAuth(config: Config) {
     },
 
     login: async (req: Request, res: Response): Promise<void> => {
+      if (!isValidAdminPasswordHash(config.adminPasswordHash)) {
+        throw new HttpError(503, 'El acceso administrativo no está configurado correctamente.');
+      }
       const ip = clientIp(req);
       if (loginLimiter.tooMany(ip)) {
         throw new HttpError(429, 'Demasiados intentos fallidos. Esperá un minuto.');

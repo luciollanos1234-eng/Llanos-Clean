@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import { createApp } from '../server/app.js';
 import { loadConfig } from '../server/config.js';
+import { isValidAdminPasswordHash } from '../server/password.js';
 import { openVercelCatalogStore, openVercelDataStore } from '../server/vercel-stores.js';
 
 export const config = {
@@ -10,7 +11,11 @@ export const config = {
 };
 
 const initialize = async () => {
-  const config = loadConfig();
+  // Keep public catalog routes available while admin credentials are being repaired.
+  const config = loadConfig({ allowInvalidAdminPasswordHash: true });
+  if (!isValidAdminPasswordHash(config.adminPasswordHash)) {
+    console.error('ADMIN_PASSWORD_HASH inválido; el acceso administrativo permanecerá deshabilitado.');
+  }
   const [store, catalog] = await Promise.all([openVercelDataStore(), openVercelCatalogStore()]);
   const app = createApp(config, store, catalog, false);
   return { app, store, catalog };

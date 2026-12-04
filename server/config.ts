@@ -14,8 +14,12 @@ export interface Config {
   trustProxy: boolean;
 }
 
+interface LoadConfigOptions {
+  allowInvalidAdminPasswordHash?: boolean;
+}
+
 /** Lee y valida el .env. Si falta algo importante, el servidor no arranca. */
-export function loadConfig(): Config {
+export function loadConfig(options: LoadConfigOptions = {}): Config {
   const errors: string[] = [];
 
   const adminUser = (process.env.ADMIN_USER ?? 'admin').trim();
@@ -23,7 +27,7 @@ export function loadConfig(): Config {
   const sessionSecret = process.env.SESSION_SECRET ?? '';
 
   if (!adminUser) errors.push('ADMIN_USER no puede estar vacío.');
-  if (!isValidAdminPasswordHash(adminPasswordHash)) {
+  if (!isValidAdminPasswordHash(adminPasswordHash) && !options.allowInvalidAdminPasswordHash) {
     errors.push('ADMIN_PASSWORD_HASH no es un hash bcrypt válido. Generalo con: npm run hash:admin-password');
   }
   if (sessionSecret.length < 32) {
