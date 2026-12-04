@@ -2,11 +2,11 @@ import { useState, type FormEvent } from 'react';
 import type { Product } from '@/types';
 import type { Accounting } from '../lib/accounting';
 import { downloadFile, ledgerToCsv } from '../lib/export';
-import type { ServerData } from '../types';
+import type { AdminSnapshot } from '../types';
 import { cardClass, inputClass, labelClass, primaryButton, secondaryButton } from '../ui';
 
 interface SettingsTabProps {
-  data: ServerData;
+  data: AdminSnapshot;
   products: Product[];
   accounting: Accounting;
   onSetInvestment: (amount: number, date: string) => Promise<string | null>;
@@ -76,8 +76,8 @@ export function SettingsTab({ data, products, accounting, onSetInvestment }: Set
       <section className={`${cardClass} flex flex-col gap-3`} aria-label="Datos y acceso">
         <h2 className="font-display text-xl font-semibold">Datos y acceso</h2>
         <p className="text-sm text-muted">
-          Los datos se guardan en el servidor (archivo configurado en <code>DATA_FILE</code>). Hacé copias de ese archivo
-          o descargá un respaldo desde acá.
+          Pedidos, stock y configuración se guardan en <code>DATA_FILE</code>; el catálogo editable, en{' '}
+          <code>PRODUCTS_FILE</code>. Descargá un respaldo desde acá para guardar ambos junto con sus datos actuales.
         </p>
         <div className="flex flex-wrap gap-3">
           <button type="button" onClick={exportJson} className={secondaryButton}>Descargar respaldo (JSON)</button>

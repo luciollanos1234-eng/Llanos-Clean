@@ -1,3 +1,5 @@
+import type { Product } from '@/types';
+
 export type MovementType = 'purchase' | 'sale' | 'loss' | 'expense' | 'contribution';
 
 interface BaseMovement {
@@ -81,6 +83,8 @@ export interface OrderCustomer {
 
 export interface OrderItem {
   productId: string;
+  productName?: string;
+  model?: string;
   quantity: number;
   /** Precio unitario vigente cuando el cliente armó el pedido. */
   unitPrice: number;
@@ -102,4 +106,8 @@ export interface Order {
 export interface ServerData extends AdminData {
   orders: Order[];
   nextOrderNumber: number;
+}
+
+export interface AdminSnapshot extends ServerData {
+  products: Product[];
 }

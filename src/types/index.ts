@@ -22,19 +22,22 @@ export interface Category {
 }
 
 export interface Product {
-  /** Igual al código de producto. */
+  /** Identificador estable para conservar referencias de stock y pedidos. */
   id: string;
   category: CategoryId;
   name: string;
   model: string;
   code: string;
   size: string;
+  active: boolean;
   /** Precio de lista en ARS, IVA incluido. */
   price: number;
   /** Porcentaje de descuento (0 = sin oferta). */
   discount: number;
   description: string;
 }
+
+export type ProductDraft = Omit<Product, 'id'>;
 
 export type SortKey = 'featured' | 'price-asc' | 'price-desc' | 'name';
 

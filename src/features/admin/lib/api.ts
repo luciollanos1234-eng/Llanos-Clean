@@ -1,4 +1,5 @@
-import type { NewMovement, OrderStatus, ServerData } from '../types';
+import type { Product, ProductDraft } from '@/types';
+import type { AdminSnapshot, NewMovement, OrderStatus } from '../types';
 
 export const UNAUTHORIZED_EVENT = 'admin:unauthorized';
 
@@ -39,15 +40,22 @@ export interface SettingsPatch {
   minStock?: Record<string, number>;
 }
 
+export const catalogApi = {
+  getProducts: () => request<Product[]>('GET', '/api/products'),
+};
+
 export const adminApi = {
   me: () => request<{ authenticated: boolean }>('GET', '/api/auth/me'),
   login: (user: string, password: string) => request<{ ok: true }>('POST', '/api/auth/login', { user, password }),
   logout: () => request<{ ok: true }>('POST', '/api/auth/logout'),
 
-  getData: () => request<ServerData>('GET', '/api/admin/data'),
-  addMovement: (movement: NewMovement) => request<ServerData>('POST', '/api/admin/movements', movement),
-  deleteMovement: (id: string) => request<ServerData>('DELETE', `/api/admin/movements/${encodeURIComponent(id)}`),
-  updateSettings: (patch: SettingsPatch) => request<ServerData>('PATCH', '/api/admin/settings', patch),
+  getData: () => request<AdminSnapshot>('GET', '/api/admin/data'),
+  addProduct: (product: ProductDraft) => request<AdminSnapshot>('POST', '/api/admin/products', product),
+  editProduct: (id: string, product: ProductDraft) =>
+    request<AdminSnapshot>('PUT', `/api/admin/products/${encodeURIComponent(id)}`, product),
+  addMovement: (movement: NewMovement) => request<AdminSnapshot>('POST', '/api/admin/movements', movement),
+  deleteMovement: (id: string) => request<AdminSnapshot>('DELETE', `/api/admin/movements/${encodeURIComponent(id)}`),
+  updateSettings: (patch: SettingsPatch) => request<AdminSnapshot>('PATCH', '/api/admin/settings', patch),
   setOrderStatus: (id: string, status: OrderStatus, date?: string) =>
-    request<ServerData>('POST', `/api/admin/orders/${encodeURIComponent(id)}/status`, { status, date }),
+    request<AdminSnapshot>('POST', `/api/admin/orders/${encodeURIComponent(id)}/status`, { status, date }),
 };

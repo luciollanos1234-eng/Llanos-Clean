@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { computeAccounting } from '../src/features/admin/lib/accounting';
 import { isIsoDate } from '../src/features/admin/lib/validation';
+import type { Product } from '../src/types';
 import type { Movement, Order, OrderCustomer, OrderStatus, ServerData } from '../src/features/admin/types';
 import { finalPrice } from '../src/lib/pricing';
-import { PRODUCT_BY_ID } from './catalog';
 import { HttpError } from './errors';
 
 export interface OrderInput {
@@ -23,7 +23,7 @@ function readText(value: unknown, field: string, max: number, required: boolean)
 }
 
 /** Valida el pedido que llega de la tienda (dato no confiable). */
-export function parseOrderInput(raw: unknown): OrderInput {
+export function parseOrderInput(raw: unknown, products: Product[]): OrderInput {
   if (typeof raw !== 'object' || raw === null) throw new HttpError(400, 'Pedido inválido.');
   const body = raw as Record<string, unknown>;
 
@@ -42,11 +42,12 @@ export function parseOrderInput(raw: unknown): OrderInput {
     throw new HttpError(400, 'El pedido no tiene productos.');
   }
 
+  const productById = new Map(products.map((product) => [product.id, product]));
   const quantities = new Map<string, number>();
   for (const rawItem of body.items as unknown[]) {
     const item = (typeof rawItem === 'object' && rawItem !== null ? rawItem : {}) as Record<string, unknown>;
     const { productId, quantity } = item;
-    if (typeof productId !== 'string' || !PRODUCT_BY_ID.has(productId)) {
+    if (typeof productId !== 'string' || !productById.get(productId)?.active) {
       throw new HttpError(400, 'El pedido incluye un producto inexistente.');
     }
     if (typeof quantity !== 'number' || !Number.isInteger(quantity) || quantity < 1 || quantity > 999) {
@@ -64,11 +65,18 @@ export function parseOrderInput(raw: unknown): OrderInput {
 }
 
 /** Crea el pedido pendiente con los precios vigentes del servidor. */
-export function createOrder(data: ServerData, input: OrderInput): Order {
+export function createOrder(data: ServerData, input: OrderInput, products: Product[]): Order {
+  const productById = new Map(products.map((product) => [product.id, product]));
   const items = input.items.map(({ productId, quantity }) => {
-    const product = PRODUCT_BY_ID.get(productId);
-    if (!product) throw new HttpError(400, 'El pedido incluye un producto inexistente.');
-    return { productId, quantity, unitPrice: finalPrice(product) };
+    const product = productById.get(productId);
+    if (!product?.active) throw new HttpError(400, 'El producto ya no está disponible para pedidos.');
+    return {
+      productId,
+      productName: product.name,
+      model: product.model,
+      quantity,
+      unitPrice: finalPrice(product),
+    };
   });
 
   const order: Order = {
@@ -96,6 +104,7 @@ export function changeOrderStatus(
   orderId: string,
   status: OrderStatus,
   date: string | undefined,
+  products: Product[],
 ): void {
   const order = data.orders.find((candidate) => candidate.id === orderId);
   if (!order) throw new HttpError(404, 'Pedido no encontrado.');
@@ -106,11 +115,12 @@ export function changeOrderStatus(
   if (status === 'completed') {
     if (!isIsoDate(date)) throw new HttpError(400, 'Indicá la fecha de la venta.');
 
+    const productById = new Map(products.map((product) => [product.id, product]));
     const { positions } = computeAccounting(data);
     const shortages = order.items.flatMap((item) => {
       const stock = positions.get(item.productId)?.stock ?? 0;
       if (stock >= item.quantity) return [];
-      const name = PRODUCT_BY_ID.get(item.productId)?.name ?? item.productId;
+      const name = item.productName ?? productById.get(item.productId)?.name ?? item.productId;
       return [`${name} (hay ${stock}, el pedido pide ${item.quantity})`];
     });
     if (shortages.length > 0) {
