@@ -1,14 +1,14 @@
 import { useMemo, useState } from 'react';
-import { CATEGORIES } from '@/data/categories';
 import { formatMoney, formatPercent } from '@/lib/format';
 import { finalPrice } from '@/lib/pricing';
-import type { CategoryFilter, Product } from '@/types';
+import type { Category, CategoryFilter, Product } from '@/types';
 import type { Accounting } from '../lib/accounting';
 import type { AdminSettings, MovementType } from '../types';
 import { cardClass, inputClass, secondaryButton, tdClass, thClass } from '../ui';
 
 interface StockTabProps {
   products: Product[];
+  categories: Category[];
   accounting: Accounting;
   settings: AdminSettings;
   onSetMinStock: (productId: string, value: number) => Promise<string | null>;
@@ -38,7 +38,7 @@ function statusOf(stock: number, min: number): StockStatus {
   return 'ok';
 }
 
-export function StockTab({ products, accounting, settings, onSetMinStock, onQuickAction }: StockTabProps) {
+export function StockTab({ products, categories, accounting, settings, onSetMinStock, onQuickAction }: StockTabProps) {
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<CategoryFilter>('all');
   const [onlyAlerts, setOnlyAlerts] = useState(false);
@@ -85,7 +85,7 @@ export function StockTab({ products, accounting, settings, onSetMinStock, onQuic
           <label htmlFor="stock-category" className="text-sm font-semibold">Categoría</label>
           <select id="stock-category" value={category} onChange={(e) => setCategory(e.target.value as CategoryFilter)} className={inputClass}>
             <option value="all">Todas</option>
-            {CATEGORIES.map((c) => (
+            {categories.map((c) => (
               <option key={c.id} value={c.id}>{c.label}</option>
             ))}
           </select>

@@ -1,12 +1,13 @@
 import { useCallback, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { PRODUCTS } from '@/data/products';
 import { useAuth } from '../auth/AuthProvider';
 import { useAdminData } from '../hooks/useAdminData';
 import { computeAccounting } from '../lib/accounting';
 import type { MovementType } from '../types';
 import { MovementsTab } from './MovementsTab';
 import { OrdersTab } from './OrdersTab';
+import { ProductsTab } from './ProductsTab';
+import { CategoriesTab } from './CategoriesTab';
 import { SettingsTab } from './SettingsTab';
 import { StockTab } from './StockTab';
 import { SummaryTab } from './SummaryTab';
@@ -14,6 +15,8 @@ import { SummaryTab } from './SummaryTab';
 const TABS = [
   { id: 'summary', label: 'Resumen' },
   { id: 'orders', label: 'Pedidos' },
+  { id: 'products', label: 'Productos y precios' },
+  { id: 'categories', label: 'Categorías' },
   { id: 'stock', label: 'Stock' },
   { id: 'movements', label: 'Movimientos' },
   { id: 'settings', label: 'Configuración' },
@@ -169,11 +172,29 @@ export function AdminDashboard() {
         </nav>
 
         <main className="mx-auto max-w-[1280px] px-4 py-6 md:px-8 md:py-8">
-          {tab === 'summary' && <SummaryTab accounting={accounting} settings={data.settings} products={PRODUCTS} />}
-          {tab === 'orders' && <OrdersTab orders={data.orders} products={PRODUCTS} onSetStatus={admin.setOrderStatus} />}
+          {tab === 'summary' && <SummaryTab accounting={accounting} settings={data.settings} products={data.products} />}
+          {tab === 'orders' && <OrdersTab orders={data.orders} products={data.products} onSetStatus={admin.setOrderStatus} />}
+          {tab === 'products' && (
+            <ProductsTab
+              products={data.products}
+              categories={data.categories}
+              onAdd={admin.addProduct}
+              onEdit={admin.editProduct}
+            />
+          )}
+          {tab === 'categories' && (
+            <CategoriesTab
+              categories={data.categories}
+              products={data.products}
+              onAdd={admin.addCategory}
+              onEdit={admin.editCategory}
+              onDelete={admin.deleteCategory}
+            />
+          )}
           {tab === 'stock' && (
             <StockTab
-              products={PRODUCTS}
+              products={data.products}
+              categories={data.categories}
               accounting={accounting}
               settings={data.settings}
               onSetMinStock={(productId, value) => admin.updateSettings({ minStock: { [productId]: value } })}
@@ -182,7 +203,7 @@ export function AdminDashboard() {
           )}
           {tab === 'movements' && (
             <MovementsTab
-              products={PRODUCTS}
+              products={data.products}
               accounting={accounting}
               draft={draft}
               onAdd={admin.addMovement}
@@ -192,7 +213,7 @@ export function AdminDashboard() {
           {tab === 'settings' && (
             <SettingsTab
               data={data}
-              products={PRODUCTS}
+              products={data.products}
               accounting={accounting}
               onSetInvestment={(amount, date) => admin.updateSettings({ initialInvestment: amount, investmentDate: date })}
             />

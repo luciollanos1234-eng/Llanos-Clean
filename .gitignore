@@ -5,4 +5,5 @@ dist
 *.log
 .DS_Store
 server/data/*.json
+!server/data/products.json
 server/data/*.tmp
