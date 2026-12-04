@@ -1,11 +1,15 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { filterAndSort } from '@/lib/catalog';
-import type { CategoryFilter, Product, SortKey } from '@/types';
+import type { Category, CategoryFilter, Product, SortKey } from '@/types';
 
-export function useCatalog(products: Product[]) {
+export function useCatalog(products: Product[], categories: Category[]) {
   const [category, setCategory] = useState<CategoryFilter>('all');
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<SortKey>('featured');
+
+  useEffect(() => {
+    if (category !== 'all' && !categories.some((item) => item.id === category)) setCategory('all');
+  }, [categories, category]);
 
   const counts = useMemo(() => {
     const result: Record<string, number> = { all: products.length };
@@ -16,8 +20,8 @@ export function useCatalog(products: Product[]) {
   }, [products]);
 
   const items = useMemo(
-    () => filterAndSort(products, { category, query, sort }),
-    [products, category, query, sort],
+    () => filterAndSort(products, { category, query, sort }, categories),
+    [products, category, query, sort, categories],
   );
 
   return { category, setCategory, query, setQuery, sort, setSort, counts, items };

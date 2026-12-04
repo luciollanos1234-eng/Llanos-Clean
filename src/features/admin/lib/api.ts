@@ -1,4 +1,4 @@
-import type { Product, ProductDraft } from '@/types';
+import type { CategoryDraft, ProductCatalog, ProductDraft } from '@/types';
 import type { AdminSnapshot, NewMovement, OrderStatus } from '../types';
 
 export const UNAUTHORIZED_EVENT = 'admin:unauthorized';
@@ -41,7 +41,7 @@ export interface SettingsPatch {
 }
 
 export const catalogApi = {
-  getProducts: () => request<Product[]>('GET', '/api/products'),
+  getProducts: () => request<ProductCatalog>('GET', '/api/products'),
 };
 
 export const adminApi = {
@@ -50,6 +50,11 @@ export const adminApi = {
   logout: () => request<{ ok: true }>('POST', '/api/auth/logout'),
 
   getData: () => request<AdminSnapshot>('GET', '/api/admin/data'),
+  addCategory: (category: CategoryDraft) => request<AdminSnapshot>('POST', '/api/admin/categories', category),
+  editCategory: (id: string, category: CategoryDraft) =>
+    request<AdminSnapshot>('PUT', `/api/admin/categories/${encodeURIComponent(id)}`, category),
+  deleteCategory: (id: string) =>
+    request<AdminSnapshot>('DELETE', `/api/admin/categories/${encodeURIComponent(id)}`),
   addProduct: (product: ProductDraft) => request<AdminSnapshot>('POST', '/api/admin/products', product),
   editProduct: (id: string, product: ProductDraft) =>
     request<AdminSnapshot>('PUT', `/api/admin/products/${encodeURIComponent(id)}`, product),

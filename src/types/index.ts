@@ -1,24 +1,13 @@
-export type CategoryId =
-  | 'pisos'
-  | 'banos'
-  | 'cocina'
-  | 'ropa'
-  | 'utensilios'
-  | 'papel'
-  | 'desinfeccion'
-  | 'piscina'
-  | 'venenos'
-  
-
-
+export type CategoryId = string;
+export const CATEGORY_COLORS = ['teal', 'blue', 'amber', 'purple', 'lime', 'rose', 'sky', 'gray'] as const;
+export type CategoryColor = (typeof CATEGORY_COLORS)[number];
 
 export type CategoryFilter = CategoryId | 'all';
 
 export interface Category {
   id: CategoryId;
   label: string;
-  /** Clases Tailwind del bloque de color de la tarjeta. */
-  tile: string;
+  color: CategoryColor;
 }
 
 export interface Product {
@@ -38,6 +27,12 @@ export interface Product {
 }
 
 export type ProductDraft = Omit<Product, 'id'>;
+export type CategoryDraft = Omit<Category, 'id'>;
+
+export interface ProductCatalog {
+  categories: Category[];
+  products: Product[];
+}
 
 export type SortKey = 'featured' | 'price-asc' | 'price-desc' | 'name';
 

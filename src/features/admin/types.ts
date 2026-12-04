@@ -1,4 +1,4 @@
-import type { Product } from '@/types';
+import type { Category, Product } from '@/types';
 
 export type MovementType = 'purchase' | 'sale' | 'loss' | 'expense' | 'contribution';
 
@@ -109,5 +109,6 @@ export interface ServerData extends AdminData {
 }
 
 export interface AdminSnapshot extends ServerData {
+  categories: Category[];
   products: Product[];
 }

@@ -1,24 +1,54 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import { CATEGORIES } from '../src/data/categories';
-import type { CategoryId, Product, ProductDraft } from '../src/types';
+import { CATEGORY_COLORS, type Category, type CategoryDraft, type Product, type ProductCatalog, type ProductDraft } from '../src/types';
 import { HttpError } from './errors';
 
 const MAX_PRICE = 10_000_000_000;
-const CATEGORY_IDS = new Set<string>(CATEGORIES.map((category) => category.id));
+const CATEGORY_COLOR_SET = new Set<string>(CATEGORY_COLORS);
 
-function assertProducts(raw: unknown): Product[] {
-  if (!Array.isArray(raw)) throw new Error('El archivo del catálogo debe contener una lista de productos.');
+function assertCatalog(raw: unknown): ProductCatalog {
+  if (typeof raw !== 'object' || raw === null) throw new Error('El archivo del catálogo tiene un formato inválido.');
+  const data = raw as { categories?: unknown; products?: unknown };
+  if (!Array.isArray(data.categories) || !Array.isArray(data.products)) {
+    throw new Error('El archivo del catálogo debe contener categorías y productos.');
+  }
+
+  const categoryIds = new Set<string>();
+  const categoryLabels = new Set<string>();
+  const categories = data.categories as Category[];
+  for (const category of categories) {
+    if (
+      typeof category !== 'object' ||
+      category === null ||
+      typeof category.id !== 'string' ||
+      !category.id.trim() ||
+      typeof category.label !== 'string' ||
+      !category.label.trim() ||
+      category.label.length > 60 ||
+      typeof category.color !== 'string' ||
+      !CATEGORY_COLOR_SET.has(category.color)
+    ) {
+      throw new Error('El archivo del catálogo contiene una categoría inválida.');
+    }
+    const label = category.label.trim().toLocaleLowerCase();
+    if (categoryIds.has(category.id) || categoryLabels.has(label)) {
+      throw new Error('El catálogo contiene categorías duplicadas.');
+    }
+    categoryIds.add(category.id);
+    categoryLabels.add(label);
+  }
+
   const ids = new Set<string>();
   const codes = new Set<string>();
-  for (const product of raw) {
+  const products = data.products as Product[];
+  for (const product of products) {
     if (
       typeof product !== 'object' ||
       product === null ||
       typeof product.id !== 'string' ||
       typeof product.category !== 'string' ||
-      !CATEGORY_IDS.has(product.category) ||
+      !categoryIds.has(product.category) ||
       typeof product.name !== 'string' ||
       typeof product.model !== 'string' ||
       typeof product.code !== 'string' ||
@@ -42,34 +72,40 @@ function assertProducts(raw: unknown): Product[] {
     ids.add(product.id);
     codes.add(product.code.toLowerCase());
   }
-  return raw as Product[];
+  return { categories, products };
 }
 
-function persist(file: string, products: Product[]): Promise<void> {
+function persist(file: string, catalog: ProductCatalog): Promise<void> {
   return mkdir(dirname(file), { recursive: true }).then(async () => {
     const temp = `${file}.tmp`;
-    await writeFile(temp, JSON.stringify(products, null, 2), 'utf8');
+    await writeFile(temp, JSON.stringify(catalog, null, 2), 'utf8');
     await rename(temp, file);
   });
 }
 
-export function parseProductDraft(raw: unknown, current: Product[], excludeId?: string): ProductDraft {
+function readText(body: Record<string, unknown>, field: string, max: number): string {
+  const value = body[field];
+  if (typeof value !== 'string') throw new HttpError(400, `Campo inválido: ${field}.`);
+  const normalized = value.trim();
+  if (!normalized) throw new HttpError(400, `Falta completar: ${field}.`);
+  if (normalized.length > max) throw new HttpError(400, `El campo ${field} es demasiado largo.`);
+  return normalized;
+}
+
+export function parseProductDraft(
+  raw: unknown,
+  current: Product[],
+  categories: Category[],
+  excludeId?: string,
+): ProductDraft {
   if (typeof raw !== 'object' || raw === null) throw new HttpError(400, 'Producto inválido.');
   const body = raw as Record<string, unknown>;
-  const text = (field: string, max: number, required = true): string => {
-    const value = body[field];
-    if (typeof value !== 'string') throw new HttpError(400, `Campo inválido: ${field}.`);
-    const normalized = value.trim();
-    if (required && !normalized) throw new HttpError(400, `Falta completar: ${field}.`);
-    if (normalized.length > max) throw new HttpError(400, `El campo ${field} es demasiado largo.`);
-    return normalized;
-  };
-
   const category = body.category;
   const price = body.price;
   const discount = body.discount;
   const active = body.active;
-  if (typeof category !== 'string' || !CATEGORY_IDS.has(category)) {
+  const description = body.description;
+  if (typeof category !== 'string' || !categories.some((item) => item.id === category)) {
     throw new HttpError(400, 'Categoría inválida.');
   }
   if (typeof price !== 'number' || !Number.isFinite(price) || price < 0 || price > MAX_PRICE) {
@@ -79,68 +115,133 @@ export function parseProductDraft(raw: unknown, current: Product[], excludeId?: 
     throw new HttpError(400, 'Descuento inválido.');
   }
   if (typeof active !== 'boolean') throw new HttpError(400, 'Estado de producto inválido.');
+  if (typeof description !== 'string' || description.trim().length > 500) {
+    throw new HttpError(400, 'Descripción inválida.');
+  }
 
   const draft: ProductDraft = {
-    category: category as CategoryId,
-    name: text('name', 120),
-    model: text('model', 80),
-    code: text('code', 40),
-    size: text('size', 80),
+    category,
+    name: readText(body, 'name', 120),
+    model: readText(body, 'model', 80),
+    code: readText(body, 'code', 40),
+    size: readText(body, 'size', 80),
     active,
     price,
     discount,
-    description: text('description', 500, false),
+    description: description.trim(),
   };
-
   if (current.some((product) => product.id !== excludeId && product.code.toLowerCase() === draft.code.toLowerCase())) {
     throw new HttpError(409, 'Ya existe un producto con ese código.');
   }
   return draft;
 }
 
+export function parseCategoryDraft(raw: unknown, current: Category[], excludeId?: string): CategoryDraft {
+  if (typeof raw !== 'object' || raw === null) throw new HttpError(400, 'Categoría inválida.');
+  const body = raw as Record<string, unknown>;
+  const label = readText(body, 'label', 60);
+  const color = body.color;
+  if (typeof color !== 'string' || !CATEGORY_COLOR_SET.has(color)) {
+    throw new HttpError(400, 'Color de categoría inválido.');
+  }
+  if (
+    current.some(
+      (category) => category.id !== excludeId && category.label.toLocaleLowerCase() === label.toLocaleLowerCase(),
+    )
+  ) {
+    throw new HttpError(409, 'Ya existe una categoría con ese nombre.');
+  }
+  return { label, color: color as CategoryDraft['color'] };
+}
+
 export class CatalogStore {
   private queue: Promise<unknown> = Promise.resolve();
 
   private constructor(
-    private products: Product[],
+    private catalog: ProductCatalog,
     private readonly file: string,
   ) {}
 
   static async open(file: string): Promise<CatalogStore> {
-    const products = assertProducts(JSON.parse(await readFile(file, 'utf8')));
-    return new CatalogStore(products, file);
+    return new CatalogStore(assertCatalog(JSON.parse(await readFile(file, 'utf8'))), file);
   }
 
-  get(): Product[] {
-    return structuredClone(this.products);
+  get(): ProductCatalog {
+    return structuredClone(this.catalog);
   }
 
-  create(draft: ProductDraft): Promise<Product[]> {
-    return this.update((products) => {
-      if (products.some((product) => product.code.toLowerCase() === draft.code.toLowerCase())) {
-        throw new HttpError(409, 'Ya existe un producto con ese código.');
-      }
-      products.push({ ...draft, id: randomUUID() });
+  createProduct(draft: ProductDraft): Promise<ProductCatalog> {
+    return this.update((catalog) => {
+      this.assertProductDraft(catalog, draft);
+      catalog.products.push({ ...draft, id: randomUUID() });
     });
   }
 
-  edit(id: string, draft: ProductDraft): Promise<Product[]> {
-    return this.update((products) => {
-      const index = products.findIndex((product) => product.id === id);
+  editProduct(id: string, draft: ProductDraft): Promise<ProductCatalog> {
+    return this.update((catalog) => {
+      const index = catalog.products.findIndex((product) => product.id === id);
       if (index < 0) throw new HttpError(404, 'Producto no encontrado.');
-      if (products.some((product) => product.id !== id && product.code.toLowerCase() === draft.code.toLowerCase())) {
-        throw new HttpError(409, 'Ya existe un producto con ese código.');
-      }
-      products[index] = { ...draft, id };
+      this.assertProductDraft(catalog, draft, id);
+      catalog.products[index] = { ...draft, id };
     });
   }
 
-  private update(change: (products: Product[]) => void): Promise<Product[]> {
+  createCategory(draft: CategoryDraft): Promise<ProductCatalog> {
+    return this.update((catalog) => {
+      this.assertCategoryDraft(catalog, draft);
+      catalog.categories.push({ ...draft, id: randomUUID() });
+    });
+  }
+
+  editCategory(id: string, draft: CategoryDraft): Promise<ProductCatalog> {
+    return this.update((catalog) => {
+      const index = catalog.categories.findIndex((category) => category.id === id);
+      if (index < 0) throw new HttpError(404, 'Categoría no encontrada.');
+      this.assertCategoryDraft(catalog, draft, id);
+      catalog.categories[index] = { ...draft, id };
+    });
+  }
+
+  deleteCategory(id: string): Promise<ProductCatalog> {
+    return this.update((catalog) => {
+      const category = catalog.categories.find((item) => item.id === id);
+      if (!category) throw new HttpError(404, 'Categoría no encontrada.');
+      if (catalog.products.some((product) => product.category === id)) {
+        throw new HttpError(409, 'Reasigná los productos antes de eliminar esta categoría.');
+      }
+      catalog.categories = catalog.categories.filter((item) => item.id !== id);
+    });
+  }
+
+  private assertProductDraft(catalog: ProductCatalog, draft: ProductDraft, excludeId?: string): void {
+    if (!catalog.categories.some((category) => category.id === draft.category)) {
+      throw new HttpError(400, 'La categoría seleccionada ya no existe.');
+    }
+    if (
+      catalog.products.some(
+        (product) => product.id !== excludeId && product.code.toLowerCase() === draft.code.toLowerCase(),
+      )
+    ) {
+      throw new HttpError(409, 'Ya existe un producto con ese código.');
+    }
+  }
+
+  private assertCategoryDraft(catalog: ProductCatalog, draft: CategoryDraft, excludeId?: string): void {
+    if (
+      catalog.categories.some(
+        (category) => category.id !== excludeId && category.label.toLocaleLowerCase() === draft.label.toLocaleLowerCase(),
+      )
+    ) {
+      throw new HttpError(409, 'Ya existe una categoría con ese nombre.');
+    }
+  }
+
+  private update(change: (catalog: ProductCatalog) => void): Promise<ProductCatalog> {
     const run = this.queue.then(async () => {
-      const draft = structuredClone(this.products);
+      const draft = structuredClone(this.catalog);
       change(draft);
       await persist(this.file, draft);
-      this.products = draft;
+      this.catalog = draft;
       return this.get();
     });
     this.queue = run.catch(() => undefined);
