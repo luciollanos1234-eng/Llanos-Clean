@@ -1,5 +1,5 @@
 export type CategoryId = string;
-export const CATEGORY_COLORS = ['teal', 'blue', 'amber', 'purple', 'lime', 'rose', 'sky', 'gray'] as const;
+export const CATEGORY_COLORS = ['teal', 'blue', 'amber', 'purple', 'lime', 'rose', 'sky', 'gray', 'brown', 'pink', 'blue', 'red', 'yellow', 'green'] as const;
 export type CategoryColor = (typeof CATEGORY_COLORS)[number];
 
 export type CategoryFilter = CategoryId | 'all';
