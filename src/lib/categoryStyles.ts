@@ -9,6 +9,11 @@ export const CATEGORY_COLOR_STYLES: Record<CategoryColor, string> = {
   rose: 'bg-[#f5e3e0] text-[#6a2a22]',
   sky: 'bg-[#d9eef7] text-[#0f4258]',
   gray: 'bg-[#f5f5f5] text-[#333]',
+  brown: 'bg-[#f5e3e0] text-[#6a2a22]',
+  pink: 'bg-[#f5e3e0] text-[#6a2a22]',
+  red: 'bg-[#f5e3e0] text-[#6a2a22]',
+  yellow: 'bg-[#f5e3e0] text-[#6a2a22]',
+  green: 'bg-[#f5e3e0] text-[#6a2a22]'
 };
 
 export const CATEGORY_COLOR_LABELS: Record<CategoryColor, string> = {
@@ -20,4 +25,9 @@ export const CATEGORY_COLOR_LABELS: Record<CategoryColor, string> = {
   rose: 'Rosa',
   sky: 'Celeste',
   gray: 'Gris',
+  brown: 'Marrón',
+  pink: 'Rosa',
+  red: 'Rojo',
+  yellow: 'Amarillo',
+  green: 'Verde'
 };
