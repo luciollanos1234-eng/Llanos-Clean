@@ -1,22 +1,22 @@
-import { CATEGORY_BY_ID } from "@/data/categories";
 import { formatMoney } from "@/lib/format";
 import { finalPrice } from "@/lib/pricing";
-import type { Product } from "@/types";
+import { CATEGORY_COLOR_STYLES } from "@/lib/categoryStyles";
+import type { Category, Product } from "@/types";
 import Swal from "sweetalert2";
 
 interface ProductCardProps {
   product: Product;
+  category: Category;
   onAdd: (productId: string) => void;
 }
 
-export function ProductCard({ product, onAdd }: ProductCardProps) {
-  const category = CATEGORY_BY_ID[product.category];
+export function ProductCard({ product, category, onAdd }: ProductCardProps) {
   const onOffer = product.discount > 0;
 
   return (
     <article className="flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-white">
       <div
-        className={`relative flex h-[120px] flex-col justify-end gap-0.5 p-4 ${category.tile}`}
+        className={`relative flex h-[120px] flex-col justify-end gap-0.5 p-4 ${CATEGORY_COLOR_STYLES[category.color]}`}
       >
         <span className="text-xs font-semibold uppercase tracking-[0.06em] opacity-85">
           {category.label}

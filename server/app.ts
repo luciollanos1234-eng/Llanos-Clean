@@ -4,10 +4,11 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import { createAuth } from './auth';
 import type { Config } from './config';
 import type { Store } from './db';
+import type { CatalogStore } from './catalog';
 import { HttpError } from './errors';
 import { createRouter } from './routes';
 
-export function createApp(config: Config, store: Store) {
+export function createApp(config: Config, store: Store, catalog: CatalogStore) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', config.trustProxy ? 1 : false);
@@ -59,7 +60,7 @@ export function createApp(config: Config, store: Store) {
     return next();
   });
 
-  app.use('/api', createRouter(store, createAuth(config)));
+  app.use('/api', createRouter(store, catalog, createAuth(config)));
   app.use('/api', (_req, _res, next) => next(new HttpError(404, 'Ruta no encontrada.')));
 
   // En producción el mismo servidor entrega la tienda compilada (npm run build).

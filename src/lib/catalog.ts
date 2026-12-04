@@ -1,5 +1,4 @@
-import { CATEGORY_BY_ID } from '@/data/categories';
-import type { CategoryFilter, Product, SortKey } from '@/types';
+import type { Category, CategoryFilter, Product, SortKey } from '@/types';
 import { finalPrice } from './pricing';
 
 interface CatalogQuery {
@@ -8,14 +7,18 @@ interface CatalogQuery {
   sort: SortKey;
 }
 
-export function filterAndSort(products: Product[], { category, query, sort }: CatalogQuery): Product[] {
+export function filterAndSort(
+  products: Product[],
+  { category, query, sort }: CatalogQuery,
+  categories: Category[],
+): Product[] {
   const term = query.trim().toLowerCase();
+  const categoryLabels = new Map(categories.map((item) => [item.id, item.label]));
 
   const filtered = products.filter((product) => {
     if (category !== 'all' && product.category !== category) return false;
     if (!term) return true;
-    const haystack =
-      `${product.name} ${product.model} ${product.code} ${CATEGORY_BY_ID[product.category].label}`.toLowerCase();
+    const haystack = `${product.name} ${product.model} ${product.code} ${categoryLabels.get(product.category) ?? ''}`.toLowerCase();
     return haystack.includes(term);
   });
 

@@ -75,8 +75,8 @@ function OrderCard({ order, productById, onSetStatus }: OrderCardProps) {
           return (
             <li key={item.productId} className="flex flex-wrap justify-between gap-2 py-2">
               <span>
-                {item.quantity} × <strong>{product?.name ?? item.productId}</strong>
-                {product && <span className="text-muted"> · {product.model}</span>}
+                {item.quantity} × <strong>{item.productName ?? product?.name ?? item.productId}</strong>
+                {(item.model ?? product?.model) && <span className="text-muted"> · {item.model ?? product?.model}</span>}
               </span>
               <span>
                 {formatMoney(item.unitPrice)} c/u ={' '}

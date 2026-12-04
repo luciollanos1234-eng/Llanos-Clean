@@ -9,6 +9,7 @@ export interface Config {
   sessionSecret: string;
   sessionHours: number;
   dataFile: string;
+  productsFile: string;
   distDir: string;
   trustProxy: boolean;
 }
@@ -46,6 +47,7 @@ export function loadConfig(): Config {
     sessionSecret,
     sessionHours: Number.isFinite(sessionHours) && sessionHours > 0 ? sessionHours : 8,
     dataFile: resolve(process.env.DATA_FILE ?? 'server/data/db.json'),
+    productsFile: resolve(process.env.PRODUCTS_FILE ?? 'server/data/products.json'),
     distDir: resolve('dist'),
     trustProxy: process.env.TRUST_PROXY === 'true',
   };
