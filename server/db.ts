@@ -1,7 +1,7 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import type { ServerData } from '../src/features/admin/types';
-import { todayISO } from '../src/lib/format';
+import { todayISO } from '../src/lib/format.js';
 
 export interface DataStore {
   get(): ServerData;

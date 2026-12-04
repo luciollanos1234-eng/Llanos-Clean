@@ -1,5 +1,5 @@
 import { BlobPreconditionFailedError, get, put } from '@vercel/blob';
-import { HttpError } from './errors';
+import { HttpError } from './errors.js';
 
 export interface PrivateJsonSnapshot<T> {
   data: T;

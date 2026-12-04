@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { computeAccounting } from '../src/features/admin/lib/accounting';
-import { isIsoDate } from '../src/features/admin/lib/validation';
+import { computeAccounting } from '../src/features/admin/lib/accounting.js';
+import { isIsoDate } from '../src/features/admin/lib/validation.js';
 import type { Product } from '../src/types';
 import type { Movement, Order, OrderCustomer, OrderStatus, ServerData } from '../src/features/admin/types';
-import { finalPrice } from '../src/lib/pricing';
-import { HttpError } from './errors';
+import { finalPrice } from '../src/lib/pricing.js';
+import { HttpError } from './errors.js';
 
 export interface OrderInput {
   customer: OrderCustomer;

@@ -1,6 +1,6 @@
 import 'dotenv/config';
 import { resolve } from 'node:path';
-import { isValidAdminPasswordHash } from './password';
+import { isValidAdminPasswordHash } from './password.js';
 
 export interface Config {
   port: number;
