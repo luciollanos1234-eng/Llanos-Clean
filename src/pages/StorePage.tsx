@@ -7,15 +7,16 @@ import { InfoSection } from '@/components/InfoSection';
 import { ProductGrid } from '@/components/ProductGrid';
 import { TopBar } from '@/components/TopBar';
 import { CATEGORIES, CATEGORY_BY_ID } from '@/data/categories';
-import { PRODUCTS } from '@/data/products';
 import { useCart } from '@/hooks/useCart';
 import { useCatalog } from '@/hooks/useCatalog';
-
-const TOTAL_OFFERS = PRODUCTS.filter((product) => product.discount > 0).length;
+import { useProducts } from '@/hooks/useProducts';
 
 export default function StorePage() {
-  const catalog = useCatalog(PRODUCTS);
-  const cart = useCart(PRODUCTS);
+  const productsData = useProducts();
+  const products = productsData.products;
+  const catalog = useCatalog(products);
+  const cart = useCart(products);
+  const totalOffers = products.filter((product) => product.discount > 0).length;
 
   const heading =
     catalog.category === 'all' ? 'Todos los productos' : CATEGORY_BY_ID[catalog.category].label;
@@ -30,20 +31,34 @@ export default function StorePage() {
         total={cart.total}
       />
       <Hero
-        totalProducts={PRODUCTS.length}
-        totalOffers={TOTAL_OFFERS}
+        totalProducts={products.length}
+        totalOffers={totalOffers}
         totalCategories={CATEGORIES.length}
       />
 
       <main id="catalogo" className="mx-auto flex w-full max-w-[1280px] flex-col gap-6 px-6 py-10">
-        <CategoryChips selected={catalog.category} counts={catalog.counts} onSelect={catalog.setCategory} />
-        <CatalogToolbar
-          heading={heading}
-          resultCount={catalog.items.length}
-          sort={catalog.sort}
-          onSortChange={catalog.setSort}
-        />
-        <ProductGrid products={catalog.items} onAdd={cart.add} />
+        {productsData.error && (
+          <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+            No se pudo actualizar el catálogo: {productsData.error}{' '}
+            <button type="button" onClick={() => void productsData.refresh()} className="font-bold underline">Reintentar</button>
+          </div>
+        )}
+        {productsData.loading ? (
+          <p role="status" className="py-12 text-center text-sm font-semibold text-muted">Cargando catálogo…</p>
+        ) : products.length === 0 ? (
+          <p className="py-12 text-center text-sm text-muted">No hay productos publicados en este momento.</p>
+        ) : (
+          <>
+            <CategoryChips selected={catalog.category} counts={catalog.counts} onSelect={catalog.setCategory} />
+            <CatalogToolbar
+              heading={heading}
+              resultCount={catalog.items.length}
+              sort={catalog.sort}
+              onSortChange={catalog.setSort}
+            />
+            <ProductGrid products={catalog.items} onAdd={cart.add} />
+          </>
+        )}
       </main>
 
       <InfoSection />

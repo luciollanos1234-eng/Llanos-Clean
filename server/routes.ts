@@ -4,7 +4,7 @@ import { computeAccounting } from '../src/features/admin/lib/accounting';
 import { isIsoDate, parseNewMovement } from '../src/features/admin/lib/validation';
 import type { Movement, OrderStatus } from '../src/features/admin/types';
 import { clientIp, createLimiter, type Auth } from './auth';
-import { PRODUCT_IDS } from './catalog';
+import { CatalogStore, parseProductDraft } from './catalog';
 import type { Store } from './db';
 import { HttpError } from './errors';
 import { changeOrderStatus, createOrder, ORDER_STATUSES, parseOrderInput } from './orders';
@@ -18,12 +18,17 @@ const wrap =
       .catch(next);
   };
 
-export function createRouter(store: Store, auth: Auth): Router {
+export function createRouter(store: Store, catalog: CatalogStore, auth: Auth): Router {
   const router = Router();
   const orderLimiter = createLimiter(15, 60 * 60_000);
+  const adminData = () => ({ ...store.get(), products: catalog.get() });
 
   router.get('/health', (_req, res) => {
     res.json({ ok: true });
+  });
+  router.get('/products', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(catalog.get().filter((product) => product.active));
   });
 
   // ---- Público: la tienda envía el pedido acá ----
@@ -32,9 +37,9 @@ export function createRouter(store: Store, auth: Auth): Router {
     wrap(async (req, res) => {
       const ip = clientIp(req);
       if (orderLimiter.tooMany(ip)) throw new HttpError(429, 'Demasiados pedidos. Probá de nuevo más tarde.');
-      const input = parseOrderInput(req.body);
+      const input = parseOrderInput(req.body, catalog.get());
       orderLimiter.record(ip);
-      const order = await store.update((data) => createOrder(data, input));
+      const order = await store.update((data) => createOrder(data, input, catalog.get()));
       res.status(201).json({ number: order.number });
     }),
   );
@@ -51,13 +56,34 @@ export function createRouter(store: Store, auth: Auth): Router {
   admin.use(auth.requireAdmin);
 
   admin.get('/data', (_req, res) => {
-    res.json(store.get());
+    res.json(adminData());
   });
+
+  admin.post(
+    '/products',
+    wrap(async (req, res) => {
+      const draft = parseProductDraft(req.body, catalog.get());
+      await catalog.create(draft);
+      res.status(201).json(adminData());
+    }),
+  );
+
+  admin.put(
+    '/products/:id',
+    wrap(async (req, res) => {
+      const id = String(req.params.id);
+      const products = catalog.get();
+      const draft = parseProductDraft(req.body, products, id);
+      await catalog.edit(id, draft);
+      res.json(adminData());
+    }),
+  );
 
   admin.post(
     '/movements',
     wrap(async (req, res) => {
-      const parsed = parseNewMovement(req.body, PRODUCT_IDS);
+      const productIds = new Set(catalog.get().map((product) => product.id));
+      const parsed = parseNewMovement(req.body, productIds);
       if (!parsed) throw new HttpError(400, 'Movimiento inválido. Revisá los campos.');
 
       await store.update((data) => {
@@ -67,7 +93,7 @@ export function createRouter(store: Store, auth: Auth): Router {
         }
         data.movements.push({ ...parsed, id: randomUUID(), createdAt: Date.now() } as Movement);
       });
-      res.status(201).json(store.get());
+      res.status(201).json(adminData());
     }),
   );
 
@@ -83,7 +109,7 @@ export function createRouter(store: Store, auth: Auth): Router {
         }
         data.movements = data.movements.filter((candidate) => candidate.id !== id);
       });
-      res.json(store.get());
+      res.json(adminData());
     }),
   );
 
@@ -107,15 +133,16 @@ export function createRouter(store: Store, auth: Auth): Router {
           if (typeof body.minStock !== 'object' || body.minStock === null) {
             throw new HttpError(400, 'Stock mínimo inválido.');
           }
+          const productIds = new Set(catalog.get().map((product) => product.id));
           for (const [productId, value] of Object.entries(body.minStock)) {
-            if (!PRODUCT_IDS.has(productId) || typeof value !== 'number' || !Number.isInteger(value) || value < 0) {
+            if (!productIds.has(productId) || typeof value !== 'number' || !Number.isInteger(value) || value < 0) {
               throw new HttpError(400, 'Stock mínimo inválido.');
             }
             data.settings.minStock[productId] = value;
           }
         }
       });
-      res.json(store.get());
+      res.json(adminData());
     }),
   );
 
@@ -127,8 +154,8 @@ export function createRouter(store: Store, auth: Auth): Router {
       const status = body.status as OrderStatus;
       if (!ORDER_STATUSES.includes(status)) throw new HttpError(400, 'Estado inválido.');
       const date = typeof body.date === 'string' ? body.date : undefined;
-      await store.update((data) => changeOrderStatus(data, id, status, date));
-      res.json(store.get());
+      await store.update((data) => changeOrderStatus(data, id, status, date, catalog.get()));
+      res.json(adminData());
     }),
   );
 
