@@ -1,6 +1,6 @@
 import 'dotenv/config';
 import { resolve } from 'node:path';
-import { isValidAdminPasswordHash } from './password';
+import { isValidAdminPasswordHash } from './password.js';
 
 export interface Config {
   port: number;
@@ -33,9 +33,11 @@ export function loadConfig(): Config {
   }
 
   if (errors.length > 0) {
-    console.error('\nConfiguración incompleta en .env:\n' + errors.map((error) => `  - ${error}`).join('\n') + '\n');
-    console.error('Copiá .env.example a .env y completalo.\n');
-    process.exit(1);
+    throw new Error(
+      'Configuración incompleta:\n' +
+        errors.map((error) => `  - ${error}`).join('\n') +
+        '\nCopiá .env.example a .env y completalo.',
+    );
   }
 
   const sessionHours = Number(process.env.SESSION_HOURS ?? 8);
