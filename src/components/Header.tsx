@@ -30,7 +30,9 @@ export function Header({ query, onQueryChange, totalUnits, total }: HeaderProps)
             role="search"
             onSubmit={(event) => {
               event.preventDefault();
-              document.getElementById('catalogo')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              const target =
+                document.getElementById('resultados-catalogo') ?? document.getElementById('catalogo');
+              target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
             }}
           >
             <label htmlFor="search" className="sr-only">
@@ -54,30 +56,33 @@ export function Header({ query, onQueryChange, totalUnits, total }: HeaderProps)
             </div>
           </form>
 
-          <div className="flex min-h-12 items-center justify-center gap-3 rounded-[10px] bg-brand-soft px-4">
-            <svg
-              width="22"
-              height="22"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="#0b5c56"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M3 4h2l2.5 11h10l2-8H6" />
-              <circle cx="9" cy="19.5" r="1.5" />
-              <circle cx="17" cy="19.5" r="1.5" />
-            </svg>
-            <div className="flex flex-col leading-tight">
-              <NavLink to="/carrito" className="text-xs font-semibold text-brand-dark hover:text-brand-deeper">
-                Ver carrito: {totalUnits} u.
-                <br />
-                <span className="text-[15px] font-semibold">{formatMoney(total)}</span>
-              </NavLink>
-            </div>
-          </div>
+          <NavLink
+            to="/carrito"
+            className="flex min-h-14 w-full items-center justify-between rounded-xl bg-brand px-4 py-3 text-white shadow-sm transition-colors hover:bg-brand-dark sm:min-h-12 sm:w-auto sm:justify-center sm:gap-3 sm:rounded-[10px] sm:bg-brand-soft sm:px-4 sm:py-0 sm:text-brand-dark sm:shadow-none sm:hover:bg-brand sm:hover:text-white"
+          >
+            <span className="flex items-center gap-3">
+              <svg
+                width="22"
+                height="22"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M3 4h2l2.5 11h10l2-8H6" />
+                <circle cx="9" cy="19.5" r="1.5" />
+                <circle cx="17" cy="19.5" r="1.5" />
+              </svg>
+              <span className="flex flex-col leading-tight">
+                <span className="text-sm font-bold">Ver carrito</span>
+                <span className="text-xs opacity-80">{totalUnits} unidades</span>
+              </span>
+            </span>
+            <span className="text-sm font-bold">{formatMoney(total)}</span>
+          </NavLink>
         </div>
       </div>
     </header>
