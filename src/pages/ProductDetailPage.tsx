@@ -1,5 +1,6 @@
 import { Footer } from '@/components/Footer';
 import { TopBar } from '@/components/TopBar';
+import logo from '@/assets/llanos-clean-logo.svg';
 import { STORE } from '@/config';
 import { useCart } from '@/hooks/useCart';
 import { useProducts } from '@/hooks/useProducts';
@@ -43,14 +44,11 @@ export default function ProductDetailPage() {
       <header className="border-b border-line bg-white">
         <div className="mx-auto flex max-w-[1280px] items-center justify-between gap-3 px-4 py-3 sm:gap-4 sm:px-6 sm:py-4">
           <Link to="/" className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
-            <svg className="h-10 w-10 shrink-0" viewBox="0 0 40 40" aria-hidden="true">
-              <rect width="40" height="40" rx="10" fill="#0f766e" />
-              <path d="M20 9c-4 6-8 9.5-8 14a8 8 0 0 0 16 0c0-4.5-4-8-8-14z" fill="#ffffff" />
-            </svg>
-            <span className="flex min-w-0 flex-col leading-tight">
-              <span className="truncate font-display text-lg font-bold text-ink">{STORE.name}</span>
-              <span className="truncate text-xs text-muted">{STORE.tagline}</span>
-            </span>
+            <img
+              src={logo}
+              alt={`${STORE.name} - ${STORE.tagline}`}
+              className="h-10 w-auto max-w-[200px] object-contain sm:h-12 sm:max-w-[240px]"
+            />
           </Link>
           <Link
             to="/carrito"

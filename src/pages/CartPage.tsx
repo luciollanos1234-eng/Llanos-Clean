@@ -1,6 +1,7 @@
 import { CartSection } from '@/components/CartSection';
 import { Footer } from '@/components/Footer';
 import { TopBar } from '@/components/TopBar';
+import logo from '@/assets/llanos-clean-logo.svg';
 import { STORE } from '@/config';
 import { useCart } from '@/hooks/useCart';
 import { useProducts } from '@/hooks/useProducts';
@@ -16,13 +17,11 @@ export default function CartPage() {
       <header className="border-b border-line bg-white">
         <div className="mx-auto flex max-w-[1280px] flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-4">
           <Link to="/" className="flex min-w-0 items-center gap-3">
-            <svg className="h-10 w-10 shrink-0" viewBox="0 0 40 40" aria-hidden="true">
-              <rect width="40" height="40" rx="10" fill="#0f766e" />
-              <path d="M20 9c-4 6-8 9.5-8 14a8 8 0 0 0 16 0c0-4.5-4-8-8-14z" fill="#ffffff" />
-            </svg>
-            <span className="truncate font-display text-lg font-bold sm:text-[22px]">
-              {STORE.name}
-            </span>
+            <img
+              src={logo}
+              alt={`${STORE.name} - ${STORE.tagline}`}
+              className="h-12 w-auto max-w-full object-contain"
+            />
           </Link>
           <Link
             to="/"
