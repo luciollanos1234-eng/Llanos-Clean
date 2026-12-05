@@ -26,17 +26,21 @@ export default function StorePage() {
   return (
     <div className="flex min-h-screen flex-col">
       <TopBar />
-      <Header
-        query={catalog.query}
-        onQueryChange={catalog.setQuery}
-        totalUnits={cart.totalUnits}
-        total={cart.total}
-      />
-      <Hero
-        totalProducts={products.length}
-        totalOffers={totalOffers}
-        totalCategories={categories.length}
-      />
+      <div className="grid grid-cols-1">
+        <Header
+          query={catalog.query}
+          onQueryChange={catalog.setQuery}
+          totalUnits={cart.totalUnits}
+          total={cart.total}
+        />
+        <div className="order-2 sm:order-none">
+          <Hero
+            totalProducts={products.length}
+            totalOffers={totalOffers}
+            totalCategories={categories.length}
+          />
+        </div>
+      </div>
 
       <main id="catalogo" className="mx-auto flex w-full max-w-[1280px] flex-col gap-6 px-6 py-10">
         {productsData.error && (
