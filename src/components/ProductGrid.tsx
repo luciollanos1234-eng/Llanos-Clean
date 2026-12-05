@@ -19,7 +19,7 @@ export function ProductGrid({ products, categories, onAdd }: ProductGridProps) {
 
   return (
     <>
-      <div className="hidden grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-5 md:grid">
+      <div className="hidden grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-4 md:grid lg:gap-5">
         {products.map((product) => (
           <ProductCard
             key={product.id}
@@ -39,11 +39,11 @@ export function ProductGrid({ products, categories, onAdd }: ProductGridProps) {
             <section key={category.id} aria-label={category.label} className="min-w-0">
               <h3 className="mb-3 font-display text-xl font-semibold">{category.label}</h3>
               <div
-                className="-mx-6 flex snap-x snap-mandatory gap-4 overflow-x-auto px-6 pb-3"
+                className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-3 sm:-mx-6 sm:gap-4 sm:px-6"
                 aria-label={`Productos de ${category.label}`}
               >
                 {categoryProducts.map((product) => (
-                  <div key={product.id} className="h-[440px] w-[82vw] max-w-[280px] shrink-0 snap-start">
+                  <div key={product.id} className="w-[84vw] max-w-[320px] shrink-0 snap-start">
                     <ProductCard product={product} category={category} onAdd={onAdd} />
                   </div>
                 ))}

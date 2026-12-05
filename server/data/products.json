@@ -598,6 +598,18 @@
       "discount": 0,
       "description": "Diluir según indicaciones para uso en interiores y exteriores.",
       "active": true
+    },
+    {
+      "category": "cocina",
+      "name": "lavaplatos",
+      "model": "pl-100",
+      "code": "4000",
+      "size": "5l",
+      "active": true,
+      "price": 1200,
+      "discount": 0,
+      "description": "Detergente líquido para lavar platos y remover la grasa de la vajilla.",
+      "id": "4915a454-81d8-4acb-a046-bf7fdddfcd20"
     }
   ]
 }
