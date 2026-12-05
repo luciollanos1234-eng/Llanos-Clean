@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { CatalogToolbar } from '@/components/CatalogToolbar';
 import { CategoryChips } from '@/components/CategoryChips';
 import { Footer } from '@/components/Footer';
@@ -17,6 +18,15 @@ export default function StorePage() {
   const catalog = useCatalog(products, categories);
   const cart = useCart(products);
   const totalOffers = products.filter((product) => product.discount > 0).length;
+  const [showScrollTop, setShowScrollTop] = useState(false);
+
+  useEffect(() => {
+    const updateScrollTopVisibility = () => setShowScrollTop(window.scrollY > 400);
+    updateScrollTopVisibility();
+    window.addEventListener('scroll', updateScrollTopVisibility, { passive: true });
+
+    return () => window.removeEventListener('scroll', updateScrollTopVisibility);
+  }, []);
 
   const heading =
     catalog.category === 'all'
@@ -26,17 +36,21 @@ export default function StorePage() {
   return (
     <div className="flex min-h-screen flex-col">
       <TopBar />
-      <Header
-        query={catalog.query}
-        onQueryChange={catalog.setQuery}
-        totalUnits={cart.totalUnits}
-        total={cart.total}
-      />
-      <Hero
-        totalProducts={products.length}
-        totalOffers={totalOffers}
-        totalCategories={categories.length}
-      />
+      <div className="grid grid-cols-1">
+        <Header
+          query={catalog.query}
+          onQueryChange={catalog.setQuery}
+          totalUnits={cart.totalUnits}
+          total={cart.total}
+        />
+        <div className="order-2 sm:order-none">
+          <Hero
+            totalProducts={products.length}
+            totalOffers={totalOffers}
+            totalCategories={categories.length}
+          />
+        </div>
+      </div>
 
       <main id="catalogo" className="mx-auto flex w-full max-w-[1280px] flex-col gap-6 px-6 py-10">
         {productsData.error && (
@@ -57,19 +71,44 @@ export default function StorePage() {
               counts={catalog.counts}
               onSelect={catalog.setCategory}
             />
-            <CatalogToolbar
-              heading={heading}
-              resultCount={catalog.items.length}
-              sort={catalog.sort}
-              onSortChange={catalog.setSort}
-            />
-            <ProductGrid products={catalog.items} categories={categories} onAdd={cart.add} />
+            <div id="resultados-catalogo" className="flex scroll-mt-4 flex-col gap-6">
+              <CatalogToolbar
+                heading={heading}
+                resultCount={catalog.items.length}
+                sort={catalog.sort}
+                onSortChange={catalog.setSort}
+              />
+              <ProductGrid products={catalog.items} categories={categories} onAdd={cart.add} />
+            </div>
           </>
         )}
       </main>
 
       <InfoSection />
       <Footer />
+      {showScrollTop && (
+        <button
+          type="button"
+          aria-label="Volver arriba"
+          title="Volver arriba"
+          onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+          className="fixed bottom-5 right-5 z-40 flex h-12 w-12 items-center justify-center rounded-full bg-brand text-white shadow-lg transition-colors hover:bg-brand-dark"
+        >
+          <svg
+            width="22"
+            height="22"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="m18 15-6-6-6 6" />
+          </svg>
+        </button>
+      )}
     </div>
   );
 }

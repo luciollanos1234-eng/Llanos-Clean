@@ -14,9 +14,9 @@ interface StatProps {
 
 function Stat({ value, label, className }: StatProps) {
   return (
-    <div className={`flex flex-col gap-1 rounded-[14px] p-5 ${className}`}>
-      <span className="font-display text-[32px] font-bold">{value}</span>
-      <span className="text-sm">{label}</span>
+    <div className={`flex flex-col gap-1 rounded-[14px] p-3 sm:p-5 ${className}`}>
+      <span className="font-display text-2xl font-bold sm:text-[32px]">{value}</span>
+      <span className="text-xs sm:text-sm">{label}</span>
     </div>
   );
 }
@@ -24,22 +24,22 @@ function Stat({ value, label, className }: StatProps) {
 export function Hero({ totalProducts, totalOffers, totalCategories }: HeroProps) {
   return (
     <section className="bg-white">
-      <div className="mx-auto flex max-w-[1280px] flex-wrap items-center gap-8 px-6 py-12">
-        <div className="flex min-w-0 flex-[1_1_420px] flex-col gap-4">
+      <div className="mx-auto flex max-w-[1280px] flex-wrap items-center gap-5 px-4 py-6 sm:gap-8 sm:px-6 sm:py-12">
+        <div className="flex min-w-0 flex-[1_1_420px] flex-col gap-3 sm:gap-4">
           <span className="text-[13px] font-semibold uppercase tracking-[0.08em] text-brand-dark">
             Catálogo completo · Edición 2026
           </span>
-          <h1 className="font-display text-4xl font-bold leading-[1.05] tracking-tight sm:text-5xl">
+          <h1 className="font-display text-3xl font-bold leading-[1.05] tracking-tight sm:text-5xl">
             Todo lo que necesitás para dejar cada espacio impecable
           </h1>
-          <p className="max-w-[560px] text-[17px] leading-relaxed text-strong">
+          <p className="max-w-[560px] text-[15px] leading-relaxed text-strong sm:text-[17px]">
             Más de {Math.floor(totalProducts / 10) * 10} productos en {totalCategories} categorías, con modelo,
             presentación y precio por unidad. Filtrá, ordená y armá tu pedido en minutos.
           </p>
           <div className="flex flex-wrap gap-3">
             <a
               href="#catalogo"
-              className="inline-flex min-h-12 items-center rounded-[10px] bg-brand px-6 font-semibold text-white hover:bg-brand-dark"
+              className="inline-flex min-h-10 items-center rounded-[10px] bg-brand px-5 font-semibold text-white hover:bg-brand-dark sm:min-h-12 sm:px-6"
             >
               Ver catálogo
             </a>
