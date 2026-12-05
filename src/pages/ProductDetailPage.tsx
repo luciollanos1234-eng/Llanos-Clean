@@ -1,0 +1,172 @@
+import { Footer } from '@/components/Footer';
+import { TopBar } from '@/components/TopBar';
+import { STORE } from '@/config';
+import { useCart } from '@/hooks/useCart';
+import { useProducts } from '@/hooks/useProducts';
+import { CATEGORY_COLOR_STYLES } from '@/lib/categoryStyles';
+import { formatMoney } from '@/lib/format';
+import { finalPrice } from '@/lib/pricing';
+import { Link, useParams } from 'react-router-dom';
+import Swal from 'sweetalert2';
+
+export default function ProductDetailPage() {
+  const { productId } = useParams();
+  const productsData = useProducts();
+  const cart = useCart(productsData.products);
+  const product = productsData.products.find((item) => item.id === productId);
+  const category = product
+    ? productsData.categories.find((item) => item.id === product.category)
+    : undefined;
+
+  const addToCart = () => {
+    if (!product) return;
+    cart.add(product.id);
+    void Swal.fire({
+      icon: 'success',
+      title: 'Agregado al carrito',
+      text: product.name,
+      timer: 1500,
+      showConfirmButton: false,
+      width: 'min(90vw, 26rem)',
+      padding: '1.25rem',
+      customClass: {
+        popup: 'rounded-2xl',
+        title: 'text-lg sm:text-xl',
+        htmlContainer: 'break-words text-sm sm:text-base',
+      },
+    });
+  };
+
+  return (
+    <div className="flex min-h-screen flex-col">
+      <TopBar />
+      <header className="border-b border-line bg-white">
+        <div className="mx-auto flex max-w-[1280px] items-center justify-between gap-3 px-4 py-3 sm:gap-4 sm:px-6 sm:py-4">
+          <Link to="/" className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
+            <svg className="h-10 w-10 shrink-0" viewBox="0 0 40 40" aria-hidden="true">
+              <rect width="40" height="40" rx="10" fill="#0f766e" />
+              <path d="M20 9c-4 6-8 9.5-8 14a8 8 0 0 0 16 0c0-4.5-4-8-8-14z" fill="#ffffff" />
+            </svg>
+            <span className="flex min-w-0 flex-col leading-tight">
+              <span className="truncate font-display text-lg font-bold text-ink">{STORE.name}</span>
+              <span className="truncate text-xs text-muted">{STORE.tagline}</span>
+            </span>
+          </Link>
+          <Link
+            to="/carrito"
+            className="flex shrink-0 flex-col items-end rounded-[10px] bg-brand-soft px-3 py-2 text-right text-xs font-semibold leading-tight text-brand-dark hover:bg-brand sm:px-4 sm:py-3 sm:text-sm"
+          >
+            <span>Carrito · {cart.totalUnits} u.</span>
+            <span className="mt-1">{formatMoney(cart.total)}</span>
+          </Link>
+        </div>
+      </header>
+
+      <main className="mx-auto w-full max-w-[1080px] flex-1 px-4 py-6 sm:px-6 sm:py-12">
+        <Link
+          to="/"
+          className="mb-6 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-brand-dark hover:underline"
+        >
+          <span aria-hidden="true">←</span> Volver al catálogo
+        </Link>
+
+        {productsData.error && (
+          <div role="alert" className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+            No se pudo actualizar el catálogo: {productsData.error}{' '}
+            <button type="button" onClick={() => void productsData.refresh()} className="font-bold underline">
+              Reintentar
+            </button>
+          </div>
+        )}
+
+        {productsData.loading ? (
+          <p role="status" className="py-16 text-center text-sm font-semibold text-muted">
+            Cargando producto…
+          </p>
+        ) : !product || !category ? (
+          <div className="rounded-3xl border border-line bg-white px-6 py-16 text-center">
+            <h1 className="font-display text-2xl font-bold">No encontramos este producto</h1>
+            <p className="mt-2 text-sm text-muted">Puede que ya no esté disponible en el catálogo.</p>
+            <Link to="/" className="mt-6 inline-flex min-h-11 items-center rounded-[10px] bg-brand px-5 font-semibold text-white hover:bg-brand-dark">
+              Explorar productos
+            </Link>
+          </div>
+        ) : (
+          <article className="min-w-0 overflow-hidden rounded-2xl border border-line bg-white shadow-sm sm:rounded-3xl">
+            <div className={`relative flex min-h-[220px] flex-col justify-end p-5 sm:min-h-[320px] sm:p-12 ${CATEGORY_COLOR_STYLES[category.color]}`}>
+              {product.discount > 0 && (
+                <span className="absolute right-4 top-4 rounded-full bg-offer px-3 py-2 text-xs font-bold text-white sm:right-6 sm:top-6 sm:px-4 sm:text-sm">
+                  Oferta · {product.discount}% OFF
+                </span>
+              )}
+              <span className="mt-10 break-words text-sm font-bold uppercase tracking-[0.12em] opacity-80 [overflow-wrap:anywhere] sm:mt-0">
+                {category.label}
+              </span>
+              <span className="mt-2 break-words font-display text-4xl font-bold tracking-tight [overflow-wrap:anywhere] sm:text-7xl">
+                {product.model}
+              </span>
+              <span className="mt-3 break-words text-sm font-medium opacity-80 [overflow-wrap:anywhere]">
+                Código de producto: {product.code}
+              </span>
+            </div>
+
+            <div className="grid min-w-0 gap-6 p-5 sm:gap-8 sm:p-10 md:grid-cols-[minmax(0,1fr)_auto] md:gap-12">
+              <div className="min-w-0">
+                <p className="break-words text-sm font-semibold uppercase tracking-wide text-brand-dark [overflow-wrap:anywhere]">
+                  {category.label}
+                </p>
+                <h1 className="mt-2 break-words font-display text-3xl font-bold leading-tight [overflow-wrap:anywhere] sm:text-4xl">
+                  {product.name}
+                </h1>
+                <h2 className="mt-6 text-sm font-semibold uppercase tracking-wide text-strong">
+                  Descripción del producto
+                </h2>
+                <p className="mt-2 max-w-2xl break-words whitespace-pre-line text-base leading-7 text-muted [overflow-wrap:anywhere]">
+                  {product.description}
+                </p>
+
+                <dl className="mt-8 grid gap-3 sm:max-w-lg sm:grid-cols-2">
+                  <div className="rounded-xl bg-surface p-4">
+                    <dt className="text-xs font-semibold uppercase tracking-wide text-muted">Presentación</dt>
+                    <dd className="mt-1 break-words font-semibold [overflow-wrap:anywhere]">{product.size}</dd>
+                  </div>
+                  <div className="rounded-xl bg-surface p-4">
+                    <dt className="text-xs font-semibold uppercase tracking-wide text-muted">Código</dt>
+                    <dd className="mt-1 break-words font-semibold [overflow-wrap:anywhere]">{product.code}</dd>
+                  </div>
+                </dl>
+              </div>
+
+              <aside className="flex min-w-0 w-full flex-col justify-center rounded-2xl bg-surface p-5 sm:p-6 md:w-[280px] md:min-w-[240px]">
+                <span className="text-sm font-semibold text-muted">Precio por unidad</span>
+                {product.discount > 0 && (
+                  <span className="mt-2 text-sm text-muted line-through">
+                    {formatMoney(product.price)}
+                  </span>
+                )}
+                <span className="mt-1 break-words font-display text-3xl font-bold">
+                  {formatMoney(finalPrice(product))}
+                </span>
+                <span className="mt-1 text-xs text-muted">IVA incluido</span>
+                <button
+                  type="button"
+                  onClick={addToCart}
+                  className="mt-6 min-h-12 rounded-[10px] bg-brand px-5 text-sm font-semibold text-white transition-colors hover:bg-brand-dark"
+                >
+                  Agregar al pedido
+                </button>
+                <Link
+                  to="/carrito"
+                  className="mt-3 inline-flex min-h-11 items-center justify-center rounded-[10px] border border-brand px-5 text-sm font-semibold text-brand-dark hover:bg-brand-soft"
+                >
+                  Ver carrito ({cart.totalUnits})
+                </Link>
+              </aside>
+            </div>
+          </article>
+        )}
+      </main>
+      <Footer />
+    </div>
+  );
+}
