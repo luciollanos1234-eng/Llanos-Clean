@@ -1,3 +1,4 @@
+import logo from '@/assets/llanos-clean-logo.svg';
 import { STORE } from '@/config';
 import { formatMoney } from '@/lib/format';
 import {  NavLink } from 'react-router-dom';
@@ -14,14 +15,7 @@ export function Header({ query, onQueryChange, totalUnits, total }: HeaderProps)
     <header className="contents sm:block sm:border-b sm:border-line sm:bg-white">
       <div className="contents sm:mx-auto sm:flex sm:max-w-[1280px] sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-8 sm:gap-y-4 sm:px-6 sm:py-4">
         <div className="order-1 flex w-full items-center justify-center gap-3 bg-white px-4 py-4 sm:order-none sm:w-auto sm:bg-transparent sm:px-0 sm:py-0">
-          <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">
-            <rect width="40" height="40" rx="10" fill="#0f766e" />
-            <path d="M20 9c-4 6-8 9.5-8 14a8 8 0 0 0 16 0c0-4.5-4-8-8-14z" fill="#ffffff" />
-          </svg>
-          <div className="flex flex-col leading-[1.1]">
-            <span className="font-display text-[22px] font-bold">{STORE.name}</span>
-            <span className="text-xs text-muted">{STORE.tagline}</span>
-          </div>
+          <img src={logo} alt={`${STORE.name} - ${STORE.tagline}`} className="h-12 w-auto" />
         </div>
 
         <div className="order-3 flex w-full flex-col items-center gap-4 border-b border-line bg-white px-4 py-4 sm:contents">
