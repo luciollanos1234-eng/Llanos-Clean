@@ -1,5 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { formatMoney } from '@/lib/format';
+import { isValidImageUrl } from '@/lib/imageUrl';
 import { finalPrice } from '@/lib/pricing';
 import type { Category, CategoryId, Product, ProductDraft } from '@/types';
 import { cardClass, inputClass, labelClass, primaryButton, secondaryButton, tdClass, thClass } from '../ui';
@@ -36,6 +37,8 @@ export function ProductsTab({ products, categories, onAdd, onEdit }: ProductsTab
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [failedPreviewUrl, setFailedPreviewUrl] = useState<string | null>(null);
+  const previewUrl = draft.image?.trim() ?? '';
 
   const visible = useMemo(() => {
     const term = query.trim().toLowerCase();
@@ -122,8 +125,28 @@ export function ProductsTab({ products, categories, onAdd, onEdit }: ProductsTab
           </label>
           <div className="flex flex-col gap-1 sm:col-span-2">
             <label htmlFor="product-image" className={labelClass}>Foto (opcional)</label>
-            <input id="product-image" type="text" inputMode="url" value={draft.image ?? ''} onChange={(e) => setDraft({ ...draft, image: e.target.value })} maxLength={400} placeholder="/productos/limpiavidrios.jpg o https://…" className={inputClass} />
+            <input id="product-image" type="text" inputMode="url" value={draft.image ?? ''} onChange={(e) => { setDraft({ ...draft, image: e.target.value }); setFailedPreviewUrl(null); }} maxLength={400} placeholder="/productos/limpiavidrios.jpg o https://…" className={inputClass} />
             <span className="text-xs text-muted">Subí la foto a la carpeta public/productos del proyecto y escribí su ruta, o pegá un link https. Mejor cuadrada, fondo claro y menos de 300 KB.</span>
+            {previewUrl && !isValidImageUrl(previewUrl) && (
+              <p role="status" className="text-sm text-danger">Ingresá una ruta que empiece con / o una URL https válida.</p>
+            )}
+            {previewUrl && isValidImageUrl(previewUrl) && (
+              <div className="mt-2 flex flex-col gap-2">
+                <span className="text-sm font-semibold">Vista previa</span>
+                {failedPreviewUrl === previewUrl ? (
+                  <p role="status" className="text-sm text-danger">No se pudo cargar la imagen. Revisá la ruta o la URL.</p>
+                ) : (
+                  <img
+                    key={previewUrl}
+                    src={previewUrl}
+                    alt={`Vista previa de ${draft.name || 'producto'}`}
+                    decoding="async"
+                    className="h-40 w-full max-w-xs rounded-lg border border-line bg-white object-contain p-2"
+                    onError={() => setFailedPreviewUrl(previewUrl)}
+                  />
+                )}
+              </div>
+            )}
           </div>
           <div className="flex flex-col gap-1 sm:col-span-2">
             <label htmlFor="product-description" className={labelClass}>Descripción</label>
