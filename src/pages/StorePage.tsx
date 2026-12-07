@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { CatalogToolbar } from '@/components/CatalogToolbar';
 import { CategoryChips } from '@/components/CategoryChips';
+import { FloatingCart } from '@/components/FloatingCart';
 import { Footer } from '@/components/Footer';
 import { Header } from '@/components/Header';
 import { Hero } from '@/components/Hero';
@@ -86,13 +87,15 @@ export default function StorePage() {
 
       <InfoSection />
       <Footer />
+      {cart.totalUnits > 0 && <div aria-hidden="true" className="h-20" />}
+      <FloatingCart totalUnits={cart.totalUnits} total={cart.total} />
       {showScrollTop && (
         <button
           type="button"
           aria-label="Volver arriba"
           title="Volver arriba"
           onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-          className="fixed bottom-5 right-5 z-40 flex h-12 w-12 items-center justify-center rounded-full bg-brand text-white shadow-lg transition-colors hover:bg-brand-dark"
+          className={`fixed right-4 z-40 flex h-12 w-12 items-center justify-center rounded-full bg-brand text-white shadow-lg transition-colors hover:bg-brand-dark ${cart.totalUnits > 0 ? 'bottom-24' : 'bottom-5'}`}
         >
           <svg
             width="22"

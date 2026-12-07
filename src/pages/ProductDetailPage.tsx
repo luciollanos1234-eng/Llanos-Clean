@@ -111,8 +111,23 @@ export default function ProductDetailPage() {
           </div>
         ) : (
           <article className="min-w-0 overflow-hidden rounded-2xl border border-line bg-white shadow-sm sm:rounded-3xl">
-            <div className={`relative flex min-h-[220px] flex-col justify-end p-5 sm:min-h-[320px] sm:p-12 ${CATEGORY_COLOR_STYLES[category.color]}`}>
-              {product.discount > 0 && (
+            {product.image && (
+              <div className="relative flex justify-center border-b border-line bg-white p-4 sm:p-8">
+                <img
+                  src={product.image}
+                  alt={`${product.name}, ${product.size}`}
+                  decoding="async"
+                  className="max-h-[380px] w-full object-contain"
+                />
+                {product.discount > 0 && (
+                  <span className="absolute right-4 top-4 rounded-full bg-offer px-3 py-2 text-xs font-bold text-white sm:right-6 sm:top-6 sm:px-4 sm:text-sm">
+                    Oferta · {product.discount}% OFF
+                  </span>
+                )}
+              </div>
+            )}
+            <div className={`relative flex flex-col justify-end p-5 sm:p-12 ${product.image ? 'min-h-[140px] sm:min-h-[180px]' : 'min-h-[220px] sm:min-h-[320px]'} ${CATEGORY_COLOR_STYLES[category.color]}`}>
+              {!product.image && product.discount > 0 && (
                 <span className="absolute right-4 top-4 rounded-full bg-offer px-3 py-2 text-xs font-bold text-white sm:right-6 sm:top-6 sm:px-4 sm:text-sm">
                   Oferta · {product.discount}% OFF
                 </span>
