@@ -6,6 +6,18 @@ import { HttpError } from './errors.js';
 
 const MAX_PRICE = 10_000_000_000;
 const CATEGORY_COLOR_SET = new Set<string>(CATEGORY_COLORS);
+const MAX_IMAGE_LENGTH = 400;
+
+/** Acepta una ruta propia (/img.jpg) o una URL https; nunca javascript:, data: ni //host. */
+export function isValidImageUrl(value: string): boolean {
+  if (value.length > MAX_IMAGE_LENGTH || /\s/.test(value)) return false;
+  if (value.startsWith('/')) return !value.startsWith('//');
+  try {
+    return new URL(value).protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
 
 export function parseCatalog(raw: unknown): ProductCatalog {
   if (typeof raw !== 'object' || raw === null) throw new Error('El archivo del catálogo tiene un formato inválido.');
@@ -62,7 +74,8 @@ export function parseCatalog(raw: unknown): ProductCatalog {
       !Number.isFinite(product.discount) ||
       product.discount < 0 ||
       product.discount > 100 ||
-      typeof product.description !== 'string'
+      typeof product.description !== 'string' ||
+      (product.image !== undefined && (typeof product.image !== 'string' || (product.image !== '' && !isValidImageUrl(product.image))))
     ) {
       throw new Error('El archivo del catálogo contiene un producto inválido.');
     }
@@ -115,6 +128,7 @@ export function parseProductDraft(
   const discount = body.discount;
   const active = body.active;
   const description = body.description;
+  const image = typeof body.image === 'string' ? body.image.trim() : '';
   if (typeof category !== 'string' || !categories.some((item) => item.id === category)) {
     throw new HttpError(400, 'Categoría inválida.');
   }
@@ -128,6 +142,9 @@ export function parseProductDraft(
   if (typeof description !== 'string' || description.trim().length > 500) {
     throw new HttpError(400, 'Descripción inválida.');
   }
+  if (image && !isValidImageUrl(image)) {
+    throw new HttpError(400, 'La foto debe ser una ruta que empiece con / o una URL https.');
+  }
 
   const draft: ProductDraft = {
     category,
@@ -139,6 +156,7 @@ export function parseProductDraft(
     price,
     discount,
     description: description.trim(),
+    ...(image ? { image } : {}),
   };
   if (current.some((product) => product.id !== excludeId && product.code.toLowerCase() === draft.code.toLowerCase())) {
     throw new HttpError(409, 'Ya existe un producto con ese código.');
