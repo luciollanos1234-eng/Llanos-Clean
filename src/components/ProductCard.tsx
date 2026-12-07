@@ -21,6 +21,27 @@ export function ProductCard({ product, category, onAdd }: ProductCardProps) {
         aria-label={`Ver detalle de ${product.name}`}
         className="flex min-w-0 flex-1 flex-col text-left transition-colors hover:bg-surface/50"
       >
+        {product.image ? (
+          <div className="relative aspect-[4/3] w-full border-b border-line bg-white">
+            <img
+              src={product.image}
+              alt={`${product.name}, ${product.size}`}
+              loading="lazy"
+              decoding="async"
+              className="h-full w-full object-contain p-2"
+            />
+            <span
+              className={`absolute left-3 top-3 max-w-[60%] truncate rounded-full px-2.5 py-1 text-xs font-semibold ${CATEGORY_COLOR_STYLES[category.color]}`}
+            >
+              {category.label}
+            </span>
+            {onOffer && (
+              <span className="absolute right-3 top-3 rounded-full bg-offer px-2.5 py-1 text-xs font-semibold text-white">
+                -{product.discount}%
+              </span>
+            )}
+          </div>
+        ) : (
         <div
           className={`relative flex h-28 flex-col justify-end gap-0.5 p-3 sm:h-[120px] sm:p-4 ${CATEGORY_COLOR_STYLES[category.color]}`}
         >
@@ -36,6 +57,7 @@ export function ProductCard({ product, category, onAdd }: ProductCardProps) {
             </span>
           )}
         </div>
+        )}
 
         <div className="flex min-w-0 flex-1 flex-col gap-2 p-3 sm:gap-2.5 sm:p-4">
           <h3 className="break-words text-sm font-semibold leading-snug sm:text-base">{product.name}</h3>
@@ -43,10 +65,10 @@ export function ProductCard({ product, category, onAdd }: ProductCardProps) {
             {product.description}
           </p>
           <div className="flex flex-wrap gap-1.5">
-            <span className="rounded-md bg-[#eef3f2] px-2 py-[3px] text-xs text-strong">
+            <span className="rounded-md bg-[#eef3f2] px-2 py-[3px] text-[13px] text-strong">
               {product.size}
             </span>
-            <span className="rounded-md bg-[#eef3f2] px-2 py-[3px] text-xs text-strong">
+            <span className="rounded-md bg-[#eef3f2] px-2 py-[3px] text-[13px] text-strong">
               Cód. {product.code}
             </span>
           </div>
@@ -60,7 +82,7 @@ export function ProductCard({ product, category, onAdd }: ProductCardProps) {
             <span className="break-words font-display text-xl font-bold sm:text-2xl">
               {formatMoney(finalPrice(product))}
             </span>
-            <span className="text-xs text-muted">
+            <span className="text-[13px] text-muted">
               Precio por unidad · IVA incl.
             </span>
             <span className="pt-1 text-xs font-semibold text-brand-dark">

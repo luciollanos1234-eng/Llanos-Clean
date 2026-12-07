@@ -21,6 +21,7 @@ const emptyDraft = (categories: Category[]): ProductDraft => ({
   price: 0,
   discount: 0,
   description: '',
+  image: '',
 });
 
 function draftFromProduct(product: Product): ProductDraft {
@@ -119,6 +120,11 @@ export function ProductsTab({ products, categories, onAdd, onEdit }: ProductsTab
             <input type="checkbox" checked={draft.active} onChange={(e) => setDraft({ ...draft, active: e.target.checked })} className="h-5 w-5 accent-brand" />
             Publicado en la tienda
           </label>
+          <div className="flex flex-col gap-1 sm:col-span-2">
+            <label htmlFor="product-image" className={labelClass}>Foto (opcional)</label>
+            <input id="product-image" type="text" inputMode="url" value={draft.image ?? ''} onChange={(e) => setDraft({ ...draft, image: e.target.value })} maxLength={400} placeholder="/productos/limpiavidrios.jpg o https://…" className={inputClass} />
+            <span className="text-xs text-muted">Subí la foto a la carpeta public/productos del proyecto y escribí su ruta, o pegá un link https. Mejor cuadrada, fondo claro y menos de 300 KB.</span>
+          </div>
           <div className="flex flex-col gap-1 sm:col-span-2">
             <label htmlFor="product-description" className={labelClass}>Descripción</label>
             <textarea id="product-description" value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} maxLength={500} rows={3} className={`${inputClass} h-auto py-2`} />
