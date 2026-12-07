@@ -1,23 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
+import { isValidImageUrl } from '../src/lib/imageUrl.js';
 import { CATEGORY_COLORS, type Category, type CategoryDraft, type Product, type ProductCatalog, type ProductDraft } from '../src/types/index.js';
 import { HttpError } from './errors.js';
 
 const MAX_PRICE = 10_000_000_000;
 const CATEGORY_COLOR_SET = new Set<string>(CATEGORY_COLORS);
-const MAX_IMAGE_LENGTH = 400;
-
-/** Acepta una ruta propia (/img.jpg) o una URL https; nunca javascript:, data: ni //host. */
-export function isValidImageUrl(value: string): boolean {
-  if (value.length > MAX_IMAGE_LENGTH || /\s/.test(value)) return false;
-  if (value.startsWith('/')) return !value.startsWith('//');
-  try {
-    return new URL(value).protocol === 'https:';
-  } catch {
-    return false;
-  }
-}
+export { isValidImageUrl } from '../src/lib/imageUrl.js';
 
 export function parseCatalog(raw: unknown): ProductCatalog {
   if (typeof raw !== 'object' || raw === null) throw new Error('El archivo del catálogo tiene un formato inválido.');
