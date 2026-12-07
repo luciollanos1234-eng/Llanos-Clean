@@ -24,6 +24,8 @@ export interface Product {
   /** Porcentaje de descuento (0 = sin oferta). */
   discount: number;
   description: string;
+  /** Foto opcional: ruta propia (/productos/x.jpg) o URL https. */
+  image?: string;
 }
 
 export type ProductDraft = Omit<Product, 'id'>;
