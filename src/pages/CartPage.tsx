@@ -22,16 +22,16 @@ export default function CartPage() {
             <BrandLogo alt={`${STORE.name} - ${STORE.tagline}`} className="h-12 w-auto max-w-full object-contain" />
           </Link>
           <div className="flex w-full items-center gap-2 sm:w-auto">
-            <ThemeToggle />
+            <ThemeToggle compact />
             <Link
               to="/tips"
-              className="inline-flex min-h-11 flex-1 items-center justify-center rounded-[10px] border border-brand px-3 text-sm font-semibold text-brand-dark hover:bg-brand-soft dark:text-teal-200 sm:flex-none sm:px-4"
+              className="inline-flex min-h-11 min-w-0 flex-1 items-center justify-center rounded-[10px] border border-brand px-2 text-center text-xs font-semibold leading-tight text-brand-dark hover:bg-brand-soft dark:text-teal-200 sm:flex-none sm:px-4 sm:text-sm"
             >
               Tips de uso
             </Link>
             <Link
               to="/"
-              className="inline-flex min-h-11 flex-1 items-center justify-center rounded-[10px] border border-brand px-3 py-2 text-sm font-semibold text-brand-dark hover:bg-brand-soft dark:text-teal-200 sm:flex-none sm:px-4"
+              className="inline-flex min-h-11 min-w-0 flex-1 items-center justify-center rounded-[10px] border border-brand px-2 py-2 text-center text-xs font-semibold leading-tight text-brand-dark hover:bg-brand-soft dark:text-teal-200 sm:flex-none sm:px-4 sm:text-sm"
             >
               Seguir comprando
             </Link>
@@ -40,7 +40,7 @@ export default function CartPage() {
       </header>
 
       <main className="flex-1 py-8">
-        <h1 className="mx-auto mb-4 max-w-[1280px] px-6 font-display text-3xl font-bold">
+        <h1 className="mx-auto mb-4 max-w-[1280px] px-4 font-display text-3xl font-bold sm:px-6">
           Carrito de compras
         </h1>
         {productsData.error && (

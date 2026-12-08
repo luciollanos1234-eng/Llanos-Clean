@@ -54,7 +54,7 @@ export default function ProductDetailPage() {
             </Link>
             <ThemeToggle />
           </div>
-          <div className="grid w-full grid-cols-2 gap-2 sm:w-auto sm:flex sm:items-center">
+          <div className="grid w-full grid-cols-1 gap-2 min-[400px]:grid-cols-2 sm:w-auto sm:flex sm:items-center">
             <Link
               to="/tips"
               className="inline-flex min-h-14 items-center justify-center rounded-xl border border-brand px-3 text-sm font-bold text-brand-dark transition-colors hover:bg-brand-soft dark:text-teal-200 sm:min-h-12 sm:rounded-[10px] sm:px-4"
@@ -63,9 +63,9 @@ export default function ProductDetailPage() {
             </Link>
             <Link
               to="/carrito"
-              className="flex min-h-14 items-center justify-between rounded-xl bg-brand px-3 py-3 text-white shadow-sm transition-colors hover:bg-brand-dark sm:min-h-12 sm:w-auto sm:justify-center sm:gap-3 sm:rounded-[10px] sm:bg-brand-soft sm:px-4 sm:py-0 sm:text-brand-dark sm:shadow-none sm:hover:bg-brand sm:hover:text-white sm:dark:text-teal-200"
+              className="flex min-h-14 min-w-0 items-center justify-between rounded-xl bg-brand px-3 py-3 text-white shadow-sm transition-colors hover:bg-brand-dark sm:min-h-12 sm:w-auto sm:justify-center sm:gap-3 sm:rounded-[10px] sm:bg-brand-soft sm:px-4 sm:py-0 sm:text-brand-dark sm:shadow-none sm:hover:bg-brand sm:hover:text-white sm:dark:text-teal-200"
             >
-              <span className="flex items-center gap-2 sm:gap-3">
+              <span className="flex min-w-0 items-center gap-2 sm:gap-3">
                 <svg
                   width="22"
                   height="22"
@@ -86,7 +86,7 @@ export default function ProductDetailPage() {
                   <span className="text-xs opacity-80">{cart.totalUnits} unidades</span>
                 </span>
               </span>
-              <span className="text-sm font-bold">{formatMoney(cart.total)}</span>
+              <span className="shrink-0 text-xs font-bold sm:text-sm">{formatMoney(cart.total)}</span>
             </Link>
           </div>
         </div>
