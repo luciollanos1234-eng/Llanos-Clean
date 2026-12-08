@@ -5,7 +5,7 @@ import { FloatingCart } from '@/components/FloatingCart';
 import { Footer } from '@/components/Footer';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { TipCard } from '@/components/TipCard';
-import { TipVideo } from '@/components/TipVideo';
+import { TipVideoDialog } from '@/components/TipVideoDialog';
 import { TopBar } from '@/components/TopBar';
 import { STORE } from '@/config';
 import { SAFETY_RULES, TIPS, type Tip } from '@/data/tips';
@@ -30,7 +30,7 @@ function findProduct(products: Product[], hint?: string): Product | undefined {
 }
 
 const navClass = ({ isActive }: { isActive: boolean }) =>
-  `flex min-h-11 items-center rounded-lg px-4 text-sm font-semibold transition-colors ${
+  `flex min-h-11 w-full items-center justify-center rounded-lg px-2 text-xs font-semibold transition-colors sm:w-auto sm:px-4 sm:text-sm ${
     isActive
       ? 'bg-brand-soft text-brand-dark dark:text-teal-200'
       : 'text-strong hover:bg-surface'
@@ -41,6 +41,7 @@ export default function TipsPage() {
   const products = productsData.products;
   const cart = useCart(products);
   const [topic, setTopic] = useState(ALL);
+  const [selectedTip, setSelectedTip] = useState<Tip | null>(null);
 
   const topics = useMemo(() => [ALL, ...Array.from(new Set(TIPS.map((tip) => tip.topic)))], []);
   const featured: Tip | undefined = TIPS.find((tip) => tip.featured) ?? TIPS[0];
@@ -69,7 +70,7 @@ export default function TipsPage() {
             </Link>
             <ThemeToggle />
           </div>
-          <nav aria-label="Principal" className="flex flex-wrap items-center gap-1">
+          <nav aria-label="Principal" className="grid w-full grid-cols-3 gap-1 sm:flex sm:w-auto sm:flex-wrap">
             <NavLink to="/" end className={navClass}>
               Catálogo
             </NavLink>
@@ -84,25 +85,35 @@ export default function TipsPage() {
       </header>
 
       <main className="flex-1">
-        <section className="border-b border-line bg-white dark:bg-slate-900">
-          <div className="mx-auto flex max-w-[1280px] flex-col gap-4 px-4 py-8 sm:px-6 sm:py-12">
-            <span className="self-start rounded-full bg-brand-soft px-3 py-1 text-xs font-bold uppercase tracking-wider text-brand-dark dark:text-teal-200">
-              Tutoriales
+        <section className="border-b border-line bg-gradient-to-br from-white via-white to-[#e9f5f2] dark:from-slate-900 dark:via-slate-900 dark:to-slate-800">
+          <div className="mx-auto flex max-w-[1280px] flex-col items-start gap-4 px-4 py-8 sm:px-6 sm:py-12">
+            <span className="rounded-full bg-brand-soft px-3 py-1 text-xs font-bold uppercase tracking-wider text-brand-dark dark:text-teal-200">
+              Consejos prácticos · Llanos Clean
             </span>
-            <h1 className="font-display text-3xl font-bold leading-tight text-ink sm:text-5xl">
-              Tips de uso de nuestros productos
+            <h1 className="max-w-3xl font-display text-3xl font-bold leading-tight text-ink sm:text-5xl">
+              Aprendé a limpiar mejor, con tutoriales en video
             </h1>
             <p className="max-w-2xl text-base leading-relaxed text-muted sm:text-lg">
-              Aprendé a sacarle el máximo provecho a cada producto, paso a paso.
+              Elegí un tema y encontrá recomendaciones sencillas para aprovechar tus productos.
             </p>
-            <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="Filtrar por tema">
+            <a
+              href="#tutoriales"
+              className="inline-flex min-h-12 items-center justify-center rounded-xl bg-brand px-5 text-sm font-bold text-white transition-colors hover:bg-brand-dark"
+            >
+              Explorar tutoriales
+            </a>
+            <div
+              className="mt-2 flex w-full gap-2 overflow-x-auto pb-2 sm:flex-wrap sm:overflow-visible sm:pb-0"
+              role="group"
+              aria-label="Filtrar por tema"
+            >
               {topics.map((item) => (
                 <button
                   key={item}
                   type="button"
                   aria-pressed={topic === item}
                   onClick={() => setTopic(item)}
-                  className={`min-h-11 rounded-full border px-5 text-sm font-semibold transition-colors ${
+                  className={`min-h-11 flex-none rounded-full border px-4 text-sm font-semibold transition-colors sm:px-5 ${
                     topic === item
                       ? 'border-brand bg-brand text-white'
                       : 'border-line bg-white text-strong hover:bg-surface dark:bg-slate-900'
@@ -115,17 +126,28 @@ export default function TipsPage() {
           </div>
         </section>
 
-        <div className="mx-auto flex max-w-[1280px] flex-col gap-10 px-4 py-8 sm:px-6 sm:py-12">
+        <div
+          id="tutoriales"
+          className="mx-auto flex w-full max-w-[1280px] scroll-mt-5 flex-col gap-8 px-4 py-8 sm:gap-10 sm:px-6 sm:py-12"
+        >
           {showFeatured && featured && (
             <section
               aria-labelledby="tip-destacado"
-              className={`grid gap-6 rounded-3xl border border-line bg-white p-4 dark:bg-slate-900 sm:p-6 ${
-                featured.videoUrl ? 'lg:grid-cols-2' : ''
-              }`}
+              className="grid min-w-0 gap-5 overflow-hidden rounded-3xl border border-line bg-white p-4 shadow-sm dark:bg-slate-900 sm:p-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]"
             >
-              {featured.videoUrl && (
-                <TipVideo url={featured.videoUrl} title={featured.title} poster={featured.poster} />
-              )}
+              <button
+                type="button"
+                onClick={() => setSelectedTip(featured)}
+                aria-label={`Ver video: ${featured.title}`}
+                className="flex aspect-video min-w-0 flex-col items-center justify-center gap-3 rounded-2xl bg-gradient-to-br from-[#0e2a2b] to-[#176d68] text-white transition-colors hover:from-[#124140] hover:to-[#19877f]"
+              >
+                <span className="flex h-16 w-16 items-center justify-center rounded-full bg-white/20 ring-1 ring-white/40">
+                  <svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M8 5v14l11-7z" />
+                  </svg>
+                </span>
+                <span className="font-bold">Ver video destacado</span>
+              </button>
               <div className="flex min-w-0 flex-col gap-4">
                 <div className="flex flex-wrap gap-2">
                   <span className="rounded-full bg-offer px-3 py-1 text-xs font-bold uppercase tracking-wider text-white">
@@ -138,16 +160,17 @@ export default function TipsPage() {
                 <h2 id="tip-destacado" className="font-display text-2xl font-bold leading-tight text-ink sm:text-3xl">
                   {featured.title}
                 </h2>
-                <ol className="flex flex-col gap-3">
-                  {featured.steps.map((step, index) => (
-                    <li key={step} className="flex gap-3 text-base leading-relaxed text-strong">
-                      <span className="flex h-8 w-8 flex-none items-center justify-center rounded-full bg-brand text-sm font-bold text-white">
-                        {index + 1}
-                      </span>
-                      <span className="pt-0.5">{step}</span>
-                    </li>
-                  ))}
-                </ol>
+                <p className="text-sm leading-relaxed text-muted sm:text-base">{featured.summary}</p>
+                <button
+                  type="button"
+                  onClick={() => setSelectedTip(featured)}
+                  className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand px-4 text-sm font-bold text-white transition-colors hover:bg-brand-dark sm:w-fit sm:px-5"
+                >
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M8 5v14l11-7z" />
+                  </svg>
+                  Ver tutorial
+                </button>
                 {featuredProduct && (
                   <div className="mt-auto flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-surface p-4">
                     <Link to={`/producto/${featuredProduct.id}`} className="min-w-0 hover:underline">
@@ -173,13 +196,14 @@ export default function TipsPage() {
               <h2 id="todos-los-tips" className="font-display text-2xl font-bold text-ink">
                 {topic === ALL ? 'Todos los tutoriales' : topic}
               </h2>
-              <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid min-w-0 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
                 {others.map((tip) => (
                   <TipCard
                     key={tip.id}
                     tip={tip}
                     product={findProduct(products, tip.relatedProduct)}
                     onAdd={cart.add}
+                    onWatch={setSelectedTip}
                   />
                 ))}
               </div>
@@ -241,6 +265,7 @@ export default function TipsPage() {
       </main>
 
       <Footer />
+      <TipVideoDialog tip={selectedTip} onClose={() => setSelectedTip(null)} />
       {cart.totalUnits > 0 && <div aria-hidden="true" className="h-20" />}
       <FloatingCart totalUnits={cart.totalUnits} total={cart.total} />
     </div>
