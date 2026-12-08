@@ -171,7 +171,7 @@ export function AdminDashboard() {
           </div>
         </nav>
 
-        <main className="mx-auto max-w-[1280px] px-4 py-6 md:px-8 md:py-8">
+        <main className="mx-auto max-w-[1280px] px-3 py-5 sm:px-4 sm:py-6 md:px-8 md:py-8">
           {tab === 'summary' && <SummaryTab accounting={accounting} settings={data.settings} products={data.products} />}
           {tab === 'orders' && <OrdersTab orders={data.orders} products={data.products} onSetStatus={admin.setOrderStatus} />}
           {tab === 'products' && (

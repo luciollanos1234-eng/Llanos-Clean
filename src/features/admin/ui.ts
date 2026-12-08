@@ -8,6 +8,6 @@ export const secondaryButton =
   'min-h-11 rounded-[10px] border border-field bg-white px-4 text-sm font-semibold text-ink transition-colors hover:bg-brand-soft';
 export const dangerButton =
   'min-h-11 rounded-[10px] border border-danger bg-white px-4 text-sm font-semibold text-danger transition-colors hover:bg-[#f5e3e0]';
-export const cardClass = 'rounded-2xl border border-line bg-white p-5';
+export const cardClass = 'rounded-2xl border border-line bg-white p-4 sm:p-5';
 export const thClass = 'px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-muted';
 export const tdClass = 'px-3 py-2.5 text-sm';

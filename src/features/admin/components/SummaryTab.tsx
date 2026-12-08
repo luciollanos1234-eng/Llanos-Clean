@@ -63,7 +63,7 @@ export function SummaryTab({ accounting, settings, products }: SummaryTabProps) 
 
       <section className={`${cardClass} flex flex-col gap-5`} aria-label="Inversión contra resultado">
         <h2 className="font-display text-xl font-semibold">Inversión vs. resultado</h2>
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-6">
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-[repeat(auto-fit,minmax(280px,1fr))]">
           <div className="flex flex-col gap-4">
             <Bar label="Inversión total" value={invested} max={Math.max(invested, accounting.equity)} barClass="bg-field" />
             <Bar label="Patrimonio actual (efectivo + stock)" value={accounting.equity} max={Math.max(invested, accounting.equity)} barClass="bg-brand" />
