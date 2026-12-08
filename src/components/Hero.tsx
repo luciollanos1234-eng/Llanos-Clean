@@ -1,4 +1,5 @@
 
+import { Link } from 'react-router-dom';
 
 interface HeroProps {
   totalProducts: number;
@@ -39,10 +40,16 @@ export function Hero({ totalProducts, totalOffers, totalCategories }: HeroProps)
           <div className="flex flex-wrap gap-3">
             <a
               href="#catalogo"
-              className="inline-flex min-h-10 items-center rounded-[10px] bg-brand px-5 font-semibold text-white hover:bg-brand-dark sm:min-h-12 sm:px-6"
+              className="inline-flex min-h-12 items-center justify-center rounded-[10px] bg-brand px-5 font-semibold text-white transition-colors hover:bg-brand-dark sm:px-6"
             >
               Ver catálogo
             </a>
+            <Link
+              to="/tips"
+              className="inline-flex min-h-12 items-center justify-center rounded-[10px] border border-brand px-5 font-semibold text-brand-dark transition-colors hover:bg-brand-soft dark:text-teal-200 sm:px-6"
+            >
+              Tips de uso
+            </Link>
            {/*  <a
               href="#contacto"
               className="inline-flex min-h-12 items-center rounded-[10px] border border-brand px-6 font-semibold text-brand-dark hover:bg-brand-soft"
