@@ -1,4 +1,5 @@
 import { STORE } from '@/config';
+import { Link } from 'react-router-dom';
 
 export function TopBar() {
   return (
@@ -6,6 +7,9 @@ export function TopBar() {
     {/*  <span>Envíos a todo el país desde {STORE.freeShippingFrom} de compra</span> */}
      {/*  <span>Precios mayoristas a partir de {STORE.wholesaleFrom} unidades</span> */}
       <span>Atención: {STORE.hours}</span>
+    <Link to="/tips" className="font-semibold text-white underline underline-offset-2 hover:no-underline">
+      Tips de uso
+    </Link>
     </div>
   );
 }
