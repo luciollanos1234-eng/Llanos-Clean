@@ -2,6 +2,39 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --color-ink: 14 42 43;
+  --color-brand: 15 118 110;
+  --color-brand-dark: 11 92 86;
+  --color-brand-deeper: 6 59 55;
+  --color-brand-soft: 227 242 239;
+  --color-surface: 244 248 247;
+  --color-line: 217 230 227;
+  --color-muted: 68 97 95;
+  --color-strong: 47 77 75;
+  --color-field: 155 183 179;
+  --color-danger: 138 44 31;
+  --color-offer: 180 83 9;
+  --color-wa: 10 122 63;
+  --color-wa-off: 79 99 97;
+}
+
+.site-theme.dark {
+  --color-ink: 226 232 240;
+  --color-brand-dark: 11 92 86;
+  --color-brand-deeper: 6 59 55;
+  --color-brand-soft: 19 78 74;
+  --color-surface: 2 6 23;
+  --color-line: 51 65 85;
+  --color-muted: 148 163 184;
+  --color-strong: 203 213 225;
+  --color-field: 71 85 105;
+  --color-danger: 248 113 113;
+  --color-offer: 251 191 36;
+  --color-wa: 74 222 128;
+  --color-wa-off: 100 116 139;
+}
+
 @layer base {
   html {
     scroll-behavior: smooth;

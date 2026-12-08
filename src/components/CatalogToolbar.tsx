@@ -21,7 +21,7 @@ export function CatalogToolbar({ heading, resultCount, sort, onSortChange }: Cat
           id="sort"
           value={sort}
           onChange={(event) => onSortChange(event.target.value as SortKey)}
-          className="h-11 rounded-[10px] border border-field bg-white px-3 text-sm text-ink"
+          className="h-11 rounded-[10px] border border-field bg-white px-3 text-sm text-ink dark:bg-slate-900"
         >
           <option value="featured">Destacados</option>
           <option value="price-asc">Precio: menor a mayor</option>

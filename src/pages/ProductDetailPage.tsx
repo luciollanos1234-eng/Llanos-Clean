@@ -1,7 +1,8 @@
 import { Footer } from '@/components/Footer';
 import { TopBar } from '@/components/TopBar';
-import logo from '@/assets/llanos-clean-logo.svg';
 import { STORE } from '@/config';
+import { BrandLogo } from '@/components/BrandLogo';
+import { ThemeToggle } from '@/components/ThemeToggle';
 import { useCart } from '@/hooks/useCart';
 import { useProducts } from '@/hooks/useProducts';
 import { CATEGORY_COLOR_STYLES } from '@/lib/categoryStyles';
@@ -41,18 +42,20 @@ export default function ProductDetailPage() {
   return (
     <div className="flex min-h-screen flex-col">
       <TopBar />
-      <header className="border-b border-line bg-white">
+      <header className="border-b border-line bg-white dark:bg-slate-900">
         <div className="mx-auto flex max-w-[1280px] flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-6 sm:py-4">
-          <Link to="/" className="flex min-w-0 items-center gap-2 sm:flex-1 sm:gap-3">
-            <img
-              src={logo}
-              alt={`${STORE.name} - ${STORE.tagline}`}
-              className="h-10 w-auto max-w-[200px] object-contain sm:h-12 sm:max-w-[240px]"
-            />
-          </Link>
+          <div className="flex items-center justify-between gap-2 sm:flex-1">
+            <Link to="/" className="flex min-w-0 items-center gap-2 sm:gap-3">
+              <BrandLogo
+                alt={`${STORE.name} - ${STORE.tagline}`}
+                className="h-10 w-auto max-w-[calc(100vw-188px)] object-contain sm:h-12 sm:max-w-[240px]"
+              />
+            </Link>
+            <ThemeToggle />
+          </div>
           <Link
             to="/carrito"
-            className="flex min-h-14 w-full items-center justify-between rounded-xl bg-brand px-4 py-3 text-white shadow-sm transition-colors hover:bg-brand-dark sm:min-h-12 sm:w-auto sm:justify-center sm:gap-3 sm:rounded-[10px] sm:bg-brand-soft sm:px-4 sm:py-0 sm:text-brand-dark sm:shadow-none sm:hover:bg-brand sm:hover:text-white"
+            className="flex min-h-14 w-full items-center justify-between rounded-xl bg-brand px-4 py-3 text-white shadow-sm transition-colors hover:bg-brand-dark sm:min-h-12 sm:w-auto sm:justify-center sm:gap-3 sm:rounded-[10px] sm:bg-brand-soft sm:px-4 sm:py-0 sm:text-brand-dark sm:shadow-none sm:hover:bg-brand sm:hover:text-white sm:dark:text-teal-200"
           >
             <span className="flex items-center gap-3">
               <svg
@@ -83,13 +86,13 @@ export default function ProductDetailPage() {
       <main className="mx-auto w-full max-w-[1080px] flex-1 px-4 py-6 sm:px-6 sm:py-12">
         <Link
           to="/"
-          className="mb-6 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-brand-dark hover:underline"
+          className="mb-6 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-brand-dark hover:underline dark:text-teal-200"
         >
           <span aria-hidden="true">←</span> Volver al catálogo
         </Link>
 
         {productsData.error && (
-          <div role="alert" className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+          <div role="alert" className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-200">
             No se pudo actualizar el catálogo: {productsData.error}{' '}
             <button type="button" onClick={() => void productsData.refresh()} className="font-bold underline">
               Reintentar
@@ -102,7 +105,7 @@ export default function ProductDetailPage() {
             Cargando producto…
           </p>
         ) : !product || !category ? (
-          <div className="rounded-3xl border border-line bg-white px-6 py-16 text-center">
+          <div className="rounded-3xl border border-line bg-white px-6 py-16 text-center dark:bg-slate-900">
             <h1 className="font-display text-2xl font-bold">No encontramos este producto</h1>
             <p className="mt-2 text-sm text-muted">Puede que ya no esté disponible en el catálogo.</p>
             <Link to="/" className="mt-6 inline-flex min-h-11 items-center rounded-[10px] bg-brand px-5 font-semibold text-white hover:bg-brand-dark">
@@ -110,7 +113,7 @@ export default function ProductDetailPage() {
             </Link>
           </div>
         ) : (
-          <article className="min-w-0 overflow-hidden rounded-2xl border border-line bg-white shadow-sm sm:rounded-3xl">
+          <article className="min-w-0 overflow-hidden rounded-2xl border border-line bg-white shadow-sm dark:bg-slate-900 sm:rounded-3xl">
             {product.image && (
               <div className="relative flex justify-center border-b border-line bg-white p-4 sm:p-8">
                 <img
@@ -145,7 +148,7 @@ export default function ProductDetailPage() {
 
             <div className="grid min-w-0 gap-6 p-5 sm:gap-8 sm:p-10 md:grid-cols-[minmax(0,1fr)_auto] md:gap-12">
               <div className="min-w-0">
-                <p className="break-words text-sm font-semibold uppercase tracking-wide text-brand-dark [overflow-wrap:anywhere]">
+                <p className="break-words text-sm font-semibold uppercase tracking-wide text-brand-dark [overflow-wrap:anywhere] dark:text-teal-200">
                   {category.label}
                 </p>
                 <h1 className="mt-2 break-words font-display text-3xl font-bold leading-tight [overflow-wrap:anywhere] sm:text-4xl">
@@ -190,7 +193,7 @@ export default function ProductDetailPage() {
                 </button>
                 <Link
                   to="/carrito"
-                  className="mt-3 inline-flex min-h-11 items-center justify-center rounded-[10px] border border-brand px-5 text-sm font-semibold text-brand-dark hover:bg-brand-soft"
+                  className="mt-3 inline-flex min-h-11 items-center justify-center rounded-[10px] border border-brand px-5 text-sm font-semibold text-brand-dark hover:bg-brand-soft dark:text-teal-200"
                 >
                   Ver carrito ({cart.totalUnits})
                 </Link>

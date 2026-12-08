@@ -194,7 +194,7 @@ export function ProductsTab({ products, categories, onAdd, onEdit }: ProductsTab
                   <p className="text-sm text-muted">Modelo {product.model} · {product.size}</p>
                   <p className="text-xs text-muted">Código: {product.code}</p>
                 </div>
-                <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${product.active ? 'bg-brand-soft text-brand-dark' : 'bg-slate-100 text-slate-600'}`}>
+                <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${product.active ? 'bg-brand-soft text-brand-dark dark:text-teal-200' : 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-200'}`}>
                   {product.active ? 'Publicado' : 'Pausado'}
                 </span>
               </div>
@@ -243,7 +243,7 @@ export function ProductsTab({ products, categories, onAdd, onEdit }: ProductsTab
                     {product.discount > 0 ? `${formatMoney(finalPrice(product))} (${product.discount}% dto.)` : '—'}
                   </td>
                   <td className={tdClass}>
-                    <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${product.active ? 'bg-brand-soft text-brand-dark' : 'bg-slate-100 text-slate-600'}`}>
+                    <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${product.active ? 'bg-brand-soft text-brand-dark dark:text-teal-200' : 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-200'}`}>
                       {product.active ? 'Publicado' : 'Pausado'}
                     </span>
                   </td>

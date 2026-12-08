@@ -55,7 +55,7 @@ export default function StorePage() {
 
       <main id="catalogo" className="mx-auto flex w-full max-w-[1280px] flex-col gap-6 px-6 py-10">
         {productsData.error && (
-          <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+          <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-200">
             No se pudo actualizar el catálogo: {productsData.error}{' '}
             <button type="button" onClick={() => void productsData.refresh()} className="font-bold underline">Reintentar</button>
           </div>
