@@ -7,6 +7,7 @@ import { ThemeProvider } from '@/theme/ThemeProvider';
 
 // El panel se carga aparte: los clientes de la tienda no descargan su código.
 const AdminPage = lazy(() => import('@/pages/AdminPage'));
+const TipsPage = lazy(() => import('@/pages/TipsPage'));
 
 export default function App() {
   return (
@@ -15,6 +16,14 @@ export default function App() {
         <Routes>
           <Route path="/" element={<StorePage />} />
           <Route path="/carrito" element={<CartPage />} />
+          <Route
+            path="/tips"
+            element={
+              <Suspense fallback={<p className="p-8 text-muted">Cargando…</p>}>
+                <TipsPage />
+              </Suspense>
+            }
+          />
           <Route path="/producto/:productId" element={<ProductDetailPage />} />
           <Route
             path="/admin"

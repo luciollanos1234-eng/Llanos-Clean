@@ -20,6 +20,9 @@ export function Footer() {
           >
             WhatsApp: {STORE.whatsappDisplay}
           </a>
+          <NavLink to="/tips" className="hover:underline">
+            Tips de uso
+          </NavLink>
           <a href={`mailto:${STORE.email}`} className="break-all hover:underline sm:break-normal">
             Email: {STORE.email}
           </a>
