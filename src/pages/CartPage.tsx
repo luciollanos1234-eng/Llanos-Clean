@@ -1,5 +1,6 @@
 import { CartSection } from '@/components/CartSection';
 import { Footer } from '@/components/Footer';
+import { ScrollToTopButton } from '@/components/ScrollToTopButton';
 import { TopBar } from '@/components/TopBar';
 import { STORE } from '@/config';
 import { BrandLogo } from '@/components/BrandLogo';
@@ -63,6 +64,7 @@ export default function CartPage() {
       </main>
 
       <Footer />
+      <ScrollToTopButton />
     </div>
   );
 }
