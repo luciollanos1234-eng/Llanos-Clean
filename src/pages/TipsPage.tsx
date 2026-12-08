@@ -3,6 +3,7 @@ import { Link, NavLink } from 'react-router-dom';
 import { BrandLogo } from '@/components/BrandLogo';
 import { FloatingCart } from '@/components/FloatingCart';
 import { Footer } from '@/components/Footer';
+import { ScrollToTopButton } from '@/components/ScrollToTopButton';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { TipCard } from '@/components/TipCard';
 import { TipVideoDialog } from '@/components/TipVideoDialog';
@@ -268,6 +269,7 @@ export default function TipsPage() {
       <TipVideoDialog tip={selectedTip} onClose={() => setSelectedTip(null)} />
       {cart.totalUnits > 0 && <div aria-hidden="true" className="h-20" />}
       <FloatingCart totalUnits={cart.totalUnits} total={cart.total} />
+      <ScrollToTopButton hasFloatingCart={cart.totalUnits > 0} />
     </div>
   );
 }
