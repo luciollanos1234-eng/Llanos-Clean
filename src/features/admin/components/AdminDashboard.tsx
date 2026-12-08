@@ -11,6 +11,7 @@ import { CategoriesTab } from './CategoriesTab';
 import { SettingsTab } from './SettingsTab';
 import { StockTab } from './StockTab';
 import { SummaryTab } from './SummaryTab';
+import { ThemeToggle } from '@/components/ThemeToggle';
 
 const TABS = [
   { id: 'summary', label: 'Resumen' },
@@ -47,10 +48,10 @@ export function AdminDashboard() {
 
   if (!data || !accounting) {
     return (
-      <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[#f4f7f6] p-8 text-center">
+      <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-surface p-8 text-center text-ink">
         {admin.loadError ? (
           <>
-            <p role="alert" className="max-w-md rounded-xl border border-red-200 bg-red-50 px-4 py-3 font-medium text-red-700">
+            <p role="alert" className="max-w-md rounded-xl border border-red-200 bg-red-50 px-4 py-3 font-medium text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-200">
               {admin.loadError}
             </p>
             <button
@@ -75,7 +76,7 @@ export function AdminDashboard() {
   const activeLabel = TABS.find((item) => item.id === tab)?.label ?? 'Resumen';
 
   return (
-    <div className="min-h-screen bg-[#f4f7f6] text-slate-900">
+    <div className="min-h-screen bg-surface text-ink">
       <aside className="fixed inset-y-0 left-0 z-20 hidden w-60 flex-col bg-[#123d3a] text-white md:flex">
         <div className="flex h-20 items-center gap-3 border-b border-white/10 px-6">
           <div className="grid h-10 w-10 place-items-center rounded-xl bg-white/15 font-display text-lg font-bold">A</div>
@@ -129,31 +130,34 @@ export function AdminDashboard() {
       </aside>
 
       <div className="md:pl-60">
-        <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/95 backdrop-blur">
-          <div className="flex min-h-16 items-center justify-between px-4 md:px-8">
-            <div>
+        <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/95 backdrop-blur dark:border-slate-700 dark:bg-slate-900/95">
+          <div className="flex min-h-16 items-center justify-between gap-2 px-4 md:px-8">
+            <div className="min-w-0">
               <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Panel privado</p>
-              <h1 className="font-display text-xl font-bold text-slate-900">{activeLabel}</h1>
+              <h1 className="break-words font-display text-xl font-bold text-slate-900 dark:text-slate-100">{activeLabel}</h1>
             </div>
-            <div className="flex items-center gap-2 md:hidden">
-              <Link
-                to="/"
-                className="grid h-10 place-items-center rounded-lg border border-slate-200 px-3 text-sm font-semibold"
-              >
-                Tienda
-              </Link>
-              <button
-                type="button"
-                onClick={() => void logout()}
-                className="h-10 rounded-lg border border-slate-200 px-3 text-sm font-semibold"
-              >
-                Salir
-              </button>
+            <div className="flex shrink-0 items-center gap-2">
+              <ThemeToggle compact />
+              <div className="flex items-center gap-2 md:hidden">
+                <Link
+                  to="/"
+                  className="grid h-10 place-items-center rounded-lg border border-slate-200 px-3 text-sm font-semibold dark:border-slate-700 dark:bg-slate-800"
+                >
+                  Tienda
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => void logout()}
+                  className="h-10 rounded-lg border border-slate-200 px-3 text-sm font-semibold dark:border-slate-700 dark:bg-slate-800"
+                >
+                  Salir
+                </button>
+              </div>
             </div>
           </div>
         </header>
 
-        <nav aria-label="Secciones del panel" className="overflow-x-auto border-b border-slate-200 bg-white md:hidden">
+        <nav aria-label="Secciones del panel" className="overflow-x-auto border-b border-slate-200 bg-white md:hidden dark:border-slate-700 dark:bg-slate-900">
           <div className="flex px-2">
             {TABS.map((item) => (
               <button
@@ -162,7 +166,7 @@ export function AdminDashboard() {
                 aria-current={tab === item.id ? 'page' : undefined}
                 onClick={() => setTab(item.id)}
                 className={`min-h-12 shrink-0 border-b-2 px-4 text-sm font-semibold ${
-                  tab === item.id ? 'border-[#0f766e] text-[#0f766e]' : 'border-transparent text-slate-500'
+                  tab === item.id ? 'border-[#0f766e] text-[#0f766e]' : 'border-transparent text-slate-500 dark:text-slate-400'
                 }`}
               >
                 {item.label}

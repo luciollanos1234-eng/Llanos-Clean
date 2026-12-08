@@ -6,7 +6,7 @@ export function Footer() {
   const whatsappNumber = STORE.whatsappNumber || STORE.whatsappDisplay.replace(/\D/g, '');
 
   return (
-    <footer id="contacto" className="bg-ink text-[#d7ece9]">
+    <footer id="contacto" className="bg-[#0e2a2b] text-[#d7ece9]">
       <div className="mx-auto flex max-w-[1280px] flex-col gap-5 px-4 py-6 text-sm sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-8">
         <NavLink to="/" className="flex items-center">
           <img src={logo} alt={`${STORE.name} - ${STORE.tagline}`} className="h-12 w-auto" />

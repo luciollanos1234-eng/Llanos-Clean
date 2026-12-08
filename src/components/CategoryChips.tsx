@@ -22,7 +22,7 @@ export function CategoryChips({ selected, categories, counts, onSelect }: Catego
             className={`inline-flex min-h-11 w-full min-w-0 items-center justify-center gap-1 rounded-full border px-2 text-xs font-semibold leading-tight transition-colors sm:w-auto sm:px-4 sm:text-sm ${
               active
                 ? 'border-brand bg-brand text-white'
-                : 'border-field bg-white text-ink hover:bg-brand-soft'
+                : 'border-field bg-white text-ink hover:bg-brand-soft dark:bg-slate-900'
             }`}
           >
             <span className="min-w-0">{label}</span>

@@ -17,7 +17,7 @@ const ITEMS = [
 
 export function InfoSection() {
   return (
-    <section className="border-t border-line bg-white">
+    <section className="border-t border-line bg-white dark:bg-slate-900">
       <div className="mx-auto grid max-w-[1280px] grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-6 px-6 py-10">
         {ITEMS.map(({ title, text }) => (
           <div key={title} className="flex flex-col gap-1.5">

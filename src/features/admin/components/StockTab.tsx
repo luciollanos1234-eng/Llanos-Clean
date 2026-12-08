@@ -25,9 +25,9 @@ const STATUS_LABEL: Record<StockStatus, string> = {
 };
 
 const STATUS_CLASS: Record<StockStatus, string> = {
-  negative: 'bg-[#f5e3e0] text-danger',
-  out: 'bg-[#f5e3e0] text-danger',
-  low: 'bg-[#fdeed9] text-[#6b4208]',
+  negative: 'bg-[#f5e3e0] text-danger dark:bg-red-950',
+  out: 'bg-[#f5e3e0] text-danger dark:bg-red-950',
+  low: 'bg-[#fdeed9] text-[#6b4208] dark:bg-amber-950 dark:text-amber-200',
   ok: 'bg-brand-soft text-brand-dark',
 };
 
@@ -129,7 +129,7 @@ export function StockTab({ products, categories, accounting, settings, onSetMinS
                       const value = Math.max(0, Math.floor(Number(event.target.value) || 0));
                       if (value !== row.min) void onSetMinStock(row.product.id, value);
                     }}
-                    className="h-10 w-full rounded-[10px] border border-field bg-white px-2 text-sm"
+                    className="h-10 w-full rounded-[10px] border border-field bg-white px-2 text-sm text-ink dark:bg-slate-950"
                   />
                 </dd>
               </div>
@@ -203,7 +203,7 @@ export function StockTab({ products, categories, accounting, settings, onSetMinS
                       const value = Math.max(0, Math.floor(Number(e.target.value) || 0));
                       if (value !== row.min) void onSetMinStock(row.product.id, value);
                     }}
-                    className="h-10 w-20 rounded-[10px] border border-field bg-white px-2 text-right text-sm"
+                    className="h-10 w-20 rounded-[10px] border border-field bg-white px-2 text-right text-sm text-ink dark:bg-slate-950"
                   />
                 </td>
                 <td className={`${tdClass} text-right`}>{row.avgCost > 0 ? formatMoney(row.avgCost) : 'Sin costo'}</td>

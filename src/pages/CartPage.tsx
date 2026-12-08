@@ -1,8 +1,9 @@
 import { CartSection } from '@/components/CartSection';
 import { Footer } from '@/components/Footer';
 import { TopBar } from '@/components/TopBar';
-import logo from '@/assets/llanos-clean-logo.svg';
 import { STORE } from '@/config';
+import { BrandLogo } from '@/components/BrandLogo';
+import { ThemeToggle } from '@/components/ThemeToggle';
 import { useCart } from '@/hooks/useCart';
 import { useProducts } from '@/hooks/useProducts';
 import { Link } from 'react-router-dom';
@@ -14,21 +15,20 @@ export default function CartPage() {
   return (
     <div className="flex min-h-screen flex-col">
       <TopBar />
-      <header className="border-b border-line bg-white">
+      <header className="border-b border-line bg-white dark:bg-slate-900">
         <div className="mx-auto flex max-w-[1280px] flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-4">
           <Link to="/" className="flex min-w-0 items-center gap-3">
-            <img
-              src={logo}
-              alt={`${STORE.name} - ${STORE.tagline}`}
-              className="h-12 w-auto max-w-full object-contain"
-            />
+            <BrandLogo alt={`${STORE.name} - ${STORE.tagline}`} className="h-12 w-auto max-w-full object-contain" />
           </Link>
-          <Link
-            to="/"
-            className="inline-flex min-h-11 w-full items-center justify-center rounded-[10px] border border-brand px-4 py-2 text-sm font-semibold text-brand-dark hover:bg-brand-soft sm:w-auto"
-          >
-            Seguir comprando
-          </Link>
+          <div className="flex items-center gap-2">
+            <ThemeToggle />
+            <Link
+              to="/"
+              className="inline-flex min-h-11 flex-1 items-center justify-center rounded-[10px] border border-brand px-4 py-2 text-sm font-semibold text-brand-dark hover:bg-brand-soft dark:text-teal-200 sm:flex-none"
+            >
+              Seguir comprando
+            </Link>
+          </div>
         </div>
       </header>
 
