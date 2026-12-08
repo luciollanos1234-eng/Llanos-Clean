@@ -8,13 +8,13 @@ interface CartLineRowProps {
 }
 
 const stepButton =
-  'h-11 w-11 rounded-[10px] border border-field bg-white text-xl text-ink hover:bg-brand-soft';
+  'h-11 w-11 rounded-[10px] border border-field bg-white text-xl text-ink hover:bg-brand-soft dark:bg-slate-900';
 
 export function CartLineRow({ line, onQuantityChange, onRemove }: CartLineRowProps) {
   const { product, quantity, unitPrice, subtotal } = line;
 
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-[#e3ecea] pb-4">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-line pb-4">
       <div className="flex min-w-0 flex-[1_1_200px] flex-col gap-0.5">
         <span className="text-[15px] font-semibold">{product.name}</span>
         <span className="text-[13px] text-muted">

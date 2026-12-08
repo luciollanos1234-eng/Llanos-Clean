@@ -25,9 +25,9 @@ const STATUS_LABEL: Record<StockStatus, string> = {
 };
 
 const STATUS_CLASS: Record<StockStatus, string> = {
-  negative: 'bg-[#f5e3e0] text-danger',
-  out: 'bg-[#f5e3e0] text-danger',
-  low: 'bg-[#fdeed9] text-[#6b4208]',
+  negative: 'bg-[#f5e3e0] text-danger dark:bg-red-950',
+  out: 'bg-[#f5e3e0] text-danger dark:bg-red-950',
+  low: 'bg-[#fdeed9] text-[#6b4208] dark:bg-amber-950 dark:text-amber-200',
   ok: 'bg-brand-soft text-brand-dark',
 };
 
@@ -96,7 +96,77 @@ export function StockTab({ products, categories, accounting, settings, onSetMinS
         </label>
       </div>
 
-      <div className="overflow-x-auto">
+      <ul className="flex flex-col gap-3 md:hidden">
+        {visible.map((row) => (
+          <li key={row.product.id} className="rounded-xl border border-line p-3">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h3 className="break-words font-semibold">{row.product.name}</h3>
+                <p className="text-sm text-muted">Modelo {row.product.model} · {row.product.size}</p>
+                <p className="text-xs text-muted">Código: {row.product.code}</p>
+              </div>
+              <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${STATUS_CLASS[row.status]}`}>
+                {STATUS_LABEL[row.status]}
+              </span>
+            </div>
+            <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
+              <div>
+                <dt className="text-xs text-muted">Stock</dt>
+                <dd className="font-semibold">{row.stock}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted">Stock mínimo</dt>
+                <dd>
+                  <label className="sr-only" htmlFor={`mobile-min-${row.product.id}`}>Stock mínimo de {row.product.name}</label>
+                  <input
+                    key={`${row.product.id}-${row.min}`}
+                    id={`mobile-min-${row.product.id}`}
+                    type="number"
+                    min={0}
+                    step={1}
+                    defaultValue={row.min}
+                    onBlur={(event) => {
+                      const value = Math.max(0, Math.floor(Number(event.target.value) || 0));
+                      if (value !== row.min) void onSetMinStock(row.product.id, value);
+                    }}
+                    className="h-10 w-full rounded-[10px] border border-field bg-white px-2 text-sm text-ink dark:bg-slate-950"
+                  />
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted">Costo promedio</dt>
+                <dd>{row.avgCost > 0 ? formatMoney(row.avgCost) : 'Sin costo'}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted">Precio</dt>
+                <dd>{formatMoney(row.price)}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted">Margen</dt>
+                <dd>{row.margin === null ? '—' : formatPercent(row.margin)}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted">Valor en stock</dt>
+                <dd>{formatMoney(row.value)}</dd>
+              </div>
+            </dl>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button type="button" onClick={() => onQuickAction('purchase', row.product.id)} className={`${secondaryButton} flex-1 !px-3`}>Ingresar</button>
+              <button type="button" onClick={() => onQuickAction('sale', row.product.id)} className={`${secondaryButton} flex-1 !px-3`}>Vender</button>
+              <button type="button" onClick={() => onQuickAction('loss', row.product.id)} className={`${secondaryButton} flex-1 !px-3`}>Merma</button>
+            </div>
+          </li>
+        ))}
+        {visible.length === 0 && (
+          <li className="py-8 text-center text-sm text-muted">No hay productos con ese filtro.</li>
+        )}
+        <li className="rounded-xl bg-surface p-3 text-sm">
+          <p>Total de unidades: <strong>{totalUnits}</strong></p>
+          <p>Valor total en stock: <strong>{formatMoney(totalValue)}</strong></p>
+        </li>
+      </ul>
+
+      <div className="hidden overflow-x-auto md:block">
         <table className="w-full min-w-[980px] border-collapse">
           <thead>
             <tr className="border-b border-line">
@@ -133,7 +203,7 @@ export function StockTab({ products, categories, accounting, settings, onSetMinS
                       const value = Math.max(0, Math.floor(Number(e.target.value) || 0));
                       if (value !== row.min) void onSetMinStock(row.product.id, value);
                     }}
-                    className="h-10 w-20 rounded-[10px] border border-field bg-white px-2 text-right text-sm"
+                    className="h-10 w-20 rounded-[10px] border border-field bg-white px-2 text-right text-sm text-ink dark:bg-slate-950"
                   />
                 </td>
                 <td className={`${tdClass} text-right`}>{row.avgCost > 0 ? formatMoney(row.avgCost) : 'Sin costo'}</td>

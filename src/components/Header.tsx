@@ -1,7 +1,8 @@
-import logo from '@/assets/llanos-clean-logo.svg';
 import { STORE } from '@/config';
 import { formatMoney } from '@/lib/format';
-import {  NavLink } from 'react-router-dom';
+import { BrandLogo } from '@/components/BrandLogo';
+import { ThemeToggle } from '@/components/ThemeToggle';
+import { NavLink } from 'react-router-dom';
 
 interface HeaderProps {
   query: string;
@@ -12,13 +13,17 @@ interface HeaderProps {
 
 export function Header({ query, onQueryChange, totalUnits, total }: HeaderProps) {
   return (
-    <header className="contents sm:block sm:border-b sm:border-line sm:bg-white">
+    <header className="contents sm:block sm:border-b sm:border-line sm:bg-white dark:sm:bg-slate-900">
       <div className="contents sm:mx-auto sm:flex sm:max-w-[1280px] sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-8 sm:gap-y-4 sm:px-6 sm:py-4">
-        <div className="order-1 flex w-full items-center justify-center gap-3 bg-white px-4 py-4 sm:order-none sm:w-auto sm:bg-transparent sm:px-0 sm:py-0">
-          <img src={logo} alt={`${STORE.name} - ${STORE.tagline}`} className="h-12 w-auto" />
+        <div className="order-1 flex w-full items-center justify-between gap-3 bg-white px-4 py-4 dark:bg-slate-900 sm:order-none sm:w-auto sm:justify-start sm:bg-transparent sm:px-0 sm:py-0">
+          <BrandLogo
+            alt={`${STORE.name} - ${STORE.tagline}`}
+            className="h-10 w-auto max-w-[calc(100vw-188px)] sm:h-12 sm:max-w-none"
+          />
+          <ThemeToggle />
         </div>
 
-        <div className="order-3 flex w-full flex-col items-center gap-4 border-b border-line bg-white px-4 py-4 sm:contents">
+        <div className="order-3 flex w-full flex-col items-center gap-4 border-b border-line bg-white px-4 py-4 dark:bg-slate-900 sm:contents">
           <form
             className="flex w-full min-w-0 gap-2 sm:w-auto sm:flex-[1_1_320px]"
             role="search"
@@ -50,33 +55,35 @@ export function Header({ query, onQueryChange, totalUnits, total }: HeaderProps)
             </div>
           </form>
 
-          <NavLink
-            to="/carrito"
-            className="flex min-h-14 w-full items-center justify-between rounded-xl bg-brand px-4 py-3 text-white shadow-sm transition-colors hover:bg-brand-dark sm:min-h-12 sm:w-auto sm:justify-center sm:gap-3 sm:rounded-[10px] sm:bg-brand-soft sm:px-4 sm:py-0 sm:text-brand-dark sm:shadow-none sm:hover:bg-brand sm:hover:text-white"
-          >
-            <span className="flex items-center gap-3">
-              <svg
-                width="22"
-                height="22"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M3 4h2l2.5 11h10l2-8H6" />
-                <circle cx="9" cy="19.5" r="1.5" />
-                <circle cx="17" cy="19.5" r="1.5" />
-              </svg>
-              <span className="flex flex-col leading-tight">
-                <span className="text-sm font-bold">Ver carrito</span>
-                <span className="text-xs opacity-80">{totalUnits} unidades</span>
+          <div className="w-full sm:contents">
+            <NavLink
+              to="/carrito"
+              className="flex min-h-14 w-full items-center justify-between rounded-xl bg-brand px-3 py-3 text-white shadow-sm transition-colors hover:bg-brand-dark sm:min-h-12 sm:w-auto sm:justify-center sm:gap-3 sm:rounded-[10px] sm:bg-brand-soft sm:px-4 sm:py-0 sm:text-brand-dark sm:shadow-none sm:hover:bg-brand sm:hover:text-white sm:dark:text-teal-200"
+            >
+              <span className="flex items-center gap-2 sm:gap-3">
+                <svg
+                  width="22"
+                  height="22"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M3 4h2l2.5 11h10l2-8H6" />
+                  <circle cx="9" cy="19.5" r="1.5" />
+                  <circle cx="17" cy="19.5" r="1.5" />
+                </svg>
+                <span className="flex flex-col leading-tight">
+                  <span className="text-sm font-bold">Ver carrito</span>
+                  <span className="text-xs opacity-80">{totalUnits} unidades</span>
+                </span>
               </span>
-            </span>
-            <span className="text-sm font-bold">{formatMoney(total)}</span>
-          </NavLink>
+              <span className="text-sm font-bold">{formatMoney(total)}</span>
+            </NavLink>
+          </div>
         </div>
       </div>
     </header>

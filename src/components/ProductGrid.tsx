@@ -10,7 +10,7 @@ interface ProductGridProps {
 export function ProductGrid({ products, categories, onAdd }: ProductGridProps) {
   if (products.length === 0) {
     return (
-      <div className="rounded-2xl border border-dashed border-field bg-white px-6 py-12 text-center text-strong">
+      <div className="rounded-2xl border border-dashed border-field bg-white px-6 py-12 text-center text-strong dark:bg-slate-900">
         <p className="mb-1 text-lg font-semibold">No encontramos productos con esa búsqueda</p>
         <p className="text-sm">Probá con otro nombre, código o categoría.</p>
       </div>

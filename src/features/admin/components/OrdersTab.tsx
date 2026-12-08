@@ -19,9 +19,9 @@ const STATUS_LABEL: Record<OrderStatus, string> = {
 };
 
 const STATUS_CLASS: Record<OrderStatus, string> = {
-  pending: 'bg-[#fdeed9] text-[#6b4208]',
+  pending: 'bg-[#fdeed9] text-[#6b4208] dark:bg-amber-950 dark:text-amber-200',
   completed: 'bg-brand-soft text-brand-dark',
-  cancelled: 'bg-[#f5e3e0] text-danger',
+  cancelled: 'bg-[#f5e3e0] text-danger dark:bg-red-950',
 };
 
 const FILTERS: { id: Filter; label: string }[] = [
@@ -173,7 +173,7 @@ export function OrdersTab({ orders, products, onSetStatus }: OrdersTabProps) {
             aria-pressed={filter === id}
             onClick={() => setFilter(id)}
             className={`min-h-11 rounded-full border px-4 text-sm font-semibold ${
-              filter === id ? 'border-brand bg-brand text-white' : 'border-field bg-white text-ink hover:bg-brand-soft'
+              filter === id ? 'border-brand bg-brand text-white' : 'border-field bg-white text-ink hover:bg-brand-soft dark:bg-slate-900'
             }`}
           >
             {label} ({count(id)})
