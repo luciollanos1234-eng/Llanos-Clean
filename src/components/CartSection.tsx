@@ -14,8 +14,8 @@ interface CartSectionProps {
 
 export function CartSection({ lines, totalUnits, total, onQuantityChange, onRemove, onOrderSent }: CartSectionProps) {
   return (
-    <section id="carrito" className="mx-auto w-full max-w-[1280px] px-6 pb-12 pt-2">
-      <div className="flex flex-wrap gap-8 rounded-2xl border border-line bg-white p-6 dark:bg-slate-900">
+    <section id="carrito" className="mx-auto w-full max-w-[1280px] px-4 pb-12 pt-2 sm:px-6">
+      <div className="flex flex-wrap gap-8 rounded-2xl border border-line bg-white p-4 dark:bg-slate-900 sm:p-6">
         <div className="flex min-w-0 flex-[1_1_440px] flex-col gap-4">
           <h2 className="font-display text-[26px] font-semibold">Tu pedido</h2>
 
