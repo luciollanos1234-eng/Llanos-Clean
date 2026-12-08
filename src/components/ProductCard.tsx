@@ -15,7 +15,7 @@ export function ProductCard({ product, category, onAdd }: ProductCardProps) {
   const onOffer = product.discount > 0;
 
   return (
-    <article className="flex h-full min-h-[420px] min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-white md:min-h-0">
+    <article className="flex h-full min-h-[420px] min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-white dark:bg-slate-900 md:min-h-0">
       <Link
         to={`/producto/${encodeURIComponent(product.id)}`}
         aria-label={`Ver detalle de ${product.name}`}
@@ -65,17 +65,17 @@ export function ProductCard({ product, category, onAdd }: ProductCardProps) {
             {product.description}
           </p>
           <div className="flex flex-wrap gap-1.5">
-            <span className="rounded-md bg-[#eef3f2] px-2 py-[3px] text-[13px] text-strong">
+            <span className="rounded-md bg-[#eef3f2] px-2 py-[3px] text-[13px] text-strong dark:bg-slate-700">
               {product.size}
             </span>
-            <span className="rounded-md bg-[#eef3f2] px-2 py-[3px] text-[13px] text-strong">
+            <span className="rounded-md bg-[#eef3f2] px-2 py-[3px] text-[13px] text-strong dark:bg-slate-700">
               Cód. {product.code}
             </span>
           </div>
 
           <div className="mt-auto flex flex-col gap-0.5 pt-1.5">
             {onOffer && (
-              <span className="text-[13px] text-[#566f6c] line-through">
+              <span className="text-[13px] text-[#566f6c] line-through dark:text-slate-400">
                 {formatMoney(product.price)}
               </span>
             )}
@@ -85,7 +85,7 @@ export function ProductCard({ product, category, onAdd }: ProductCardProps) {
             <span className="text-[13px] text-muted">
               Precio por unidad · IVA incl.
             </span>
-            <span className="pt-1 text-xs font-semibold text-brand-dark">
+            <span className="pt-1 text-xs font-semibold text-brand-dark dark:text-teal-200">
               Ver detalle del producto
             </span>
           </div>

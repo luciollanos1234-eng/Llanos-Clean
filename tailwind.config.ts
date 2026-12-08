@@ -2,24 +2,28 @@ import type { Config } from 'tailwindcss';
 
 export default {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
+  darkMode: 'class',
   theme: {
     extend: {
       colors: {
-        ink: '#0e2a2b',
+        ink: 'rgb(var(--color-ink) / <alpha-value>)',
         brand: {
-          DEFAULT: '#0f766e',
-          dark: '#0b5c56',
-          deeper: '#063b37',
-          soft: '#e3f2ef',
+          DEFAULT: 'rgb(var(--color-brand) / <alpha-value>)',
+          dark: 'rgb(var(--color-brand-dark) / <alpha-value>)',
+          deeper: 'rgb(var(--color-brand-deeper) / <alpha-value>)',
+          soft: 'rgb(var(--color-brand-soft) / <alpha-value>)',
         },
-        surface: '#f4f8f7',
-        line: '#d9e6e3',
-        muted: '#44615f',
-        strong: '#2f4d4b',
-        field: '#9bb7b3',
-        danger: '#8a2c1f',
-        offer: '#b45309',
-        wa: { DEFAULT: '#0a7a3f', off: '#4f6361' },
+        surface: 'rgb(var(--color-surface) / <alpha-value>)',
+        line: 'rgb(var(--color-line) / <alpha-value>)',
+        muted: 'rgb(var(--color-muted) / <alpha-value>)',
+        strong: 'rgb(var(--color-strong) / <alpha-value>)',
+        field: 'rgb(var(--color-field) / <alpha-value>)',
+        danger: 'rgb(var(--color-danger) / <alpha-value>)',
+        offer: 'rgb(var(--color-offer) / <alpha-value>)',
+        wa: {
+          DEFAULT: 'rgb(var(--color-wa) / <alpha-value>)',
+          off: 'rgb(var(--color-wa-off) / <alpha-value>)',
+        },
       },
       fontFamily: {
         sans: ['Inter', 'system-ui', 'sans-serif'],

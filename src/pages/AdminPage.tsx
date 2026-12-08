@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { AuthProvider, useAuth } from '@/features/admin/auth/AuthProvider';
 import { LoginScreen } from '@/features/admin/auth/LoginScreen';
 import { AdminDashboard } from '@/features/admin/components/AdminDashboard';
+import { ScrollToTopButton } from '@/components/ScrollToTopButton';
 
 function AdminGate() {
   const { status } = useAuth();
@@ -25,7 +26,10 @@ export default function AdminPage() {
 
   return (
     <AuthProvider>
-      <AdminGate />
+      <>
+        <AdminGate />
+        <ScrollToTopButton />
+      </>
     </AuthProvider>
   );
 }

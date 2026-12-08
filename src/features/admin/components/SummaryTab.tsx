@@ -55,7 +55,7 @@ export function SummaryTab({ accounting, settings, products }: SummaryTabProps) 
   return (
     <div className="flex flex-col gap-6">
       {invested === 0 && (
-        <p role="status" className="rounded-2xl border border-dashed border-field bg-white p-5 text-[15px] text-strong">
+        <p role="status" className="rounded-2xl border border-dashed border-field bg-white p-5 text-[15px] text-strong dark:bg-slate-900">
           Todavía no cargaste la inversión inicial. Hacelo en <strong>Configuración</strong> para ver el
           resultado y el retorno sobre lo invertido.
         </p>
@@ -63,7 +63,7 @@ export function SummaryTab({ accounting, settings, products }: SummaryTabProps) 
 
       <section className={`${cardClass} flex flex-col gap-5`} aria-label="Inversión contra resultado">
         <h2 className="font-display text-xl font-semibold">Inversión vs. resultado</h2>
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-6">
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-[repeat(auto-fit,minmax(280px,1fr))]">
           <div className="flex flex-col gap-4">
             <Bar label="Inversión total" value={invested} max={Math.max(invested, accounting.equity)} barClass="bg-field" />
             <Bar label="Patrimonio actual (efectivo + stock)" value={accounting.equity} max={Math.max(invested, accounting.equity)} barClass="bg-brand" />
@@ -76,7 +76,7 @@ export function SummaryTab({ accounting, settings, products }: SummaryTabProps) 
         {invested > 0 && (
           <p
             role="status"
-            className={`rounded-[10px] px-4 py-3 text-[15px] font-medium ${accounting.net >= 0 ? 'bg-brand-soft text-brand-deeper' : 'bg-[#f5e3e0] text-danger'}`}
+            className={`rounded-[10px] px-4 py-3 text-[15px] font-medium ${accounting.net >= 0 ? 'bg-brand-soft text-brand-deeper dark:text-teal-100' : 'bg-[#f5e3e0] text-danger dark:bg-red-950'}`}
           >
             {accounting.net >= 0
               ? `Ya recuperaste la inversión y estás en ganancia: ${formatMoney(accounting.net)} por encima de lo invertido.`
@@ -144,7 +144,7 @@ export function SummaryTab({ accounting, settings, products }: SummaryTabProps) 
         ) : (
           <ul className="flex flex-col gap-2">
             {alerts.map(({ product, stock, kind }) => (
-              <li key={product.id} className="flex flex-wrap justify-between gap-2 rounded-[10px] bg-[#fdeed9] px-4 py-2.5 text-sm text-[#5a3a0a]">
+              <li key={product.id} className="flex flex-wrap justify-between gap-2 rounded-[10px] bg-[#fdeed9] px-4 py-2.5 text-sm text-[#5a3a0a] dark:bg-amber-950 dark:text-amber-200">
                 <span><strong>{product.name}</strong> · {product.model}</span>
                 <span>{kind} · en stock: {stock}</span>
               </li>

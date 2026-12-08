@@ -15,7 +15,7 @@ interface CheckoutFormProps {
 const EMPTY_CUSTOMER: CustomerData = { name: '', address: '', city: '', notes: '' };
 
 const fieldClass =
-  'rounded-[10px] border border-field bg-white px-3.5 text-[15px] text-ink';
+  'rounded-[10px] border border-field bg-white px-3.5 text-[15px] text-ink dark:bg-slate-900';
 
 export function CheckoutForm({ lines, totalUnits, total, onOrderSent }: CheckoutFormProps) {
   const [customer, setCustomer] = useState<CustomerData>(EMPTY_CUSTOMER);
