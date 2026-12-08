@@ -51,7 +51,7 @@ export function SettingsTab({ data, products, accounting, onSetInvestment }: Set
     );
 
   return (
-    <div className="grid grid-cols-[repeat(auto-fit,minmax(320px,1fr))] gap-6">
+    <div className="grid grid-cols-1 gap-6 md:grid-cols-[repeat(auto-fit,minmax(320px,1fr))]">
       <form onSubmit={saveInvestment} className={`${cardClass} flex flex-col gap-3`}>
         <h2 className="font-display text-xl font-semibold">Inversión inicial</h2>
         <p className="text-sm text-muted">

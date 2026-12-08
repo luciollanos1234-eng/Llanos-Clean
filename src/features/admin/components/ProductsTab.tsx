@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { formatMoney } from '@/lib/format';
 import { isValidImageUrl } from '@/lib/imageUrl';
 import { finalPrice } from '@/lib/pricing';
@@ -31,6 +31,7 @@ function draftFromProduct(product: Product): ProductDraft {
 }
 
 export function ProductsTab({ products, categories, onAdd, onEdit }: ProductsTabProps) {
+  const formRef = useRef<HTMLFormElement>(null);
   const [query, setQuery] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState<ProductDraft>(() => emptyDraft(categories));
@@ -52,6 +53,14 @@ export function ProductsTab({ products, categories, onAdd, onEdit }: ProductsTab
     setEditingId(null);
     setDraft(emptyDraft(categories));
     setError(null);
+  };
+
+  const startEditing = (product: Product) => {
+    setEditingId(product.id);
+    setDraft(draftFromProduct(product));
+    setError(null);
+    setMessage(null);
+    formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   const save = async (event: FormEvent) => {
@@ -80,7 +89,7 @@ export function ProductsTab({ products, categories, onAdd, onEdit }: ProductsTab
 
   return (
     <div className="flex flex-col gap-6">
-      <form onSubmit={save} className={`${cardClass} flex flex-col gap-4`}>
+      <form ref={formRef} onSubmit={save} className={`${cardClass} scroll-mt-24 flex flex-col gap-4`}>
         <div>
           <h2 className="font-display text-xl font-semibold">{editingId ? 'Editar producto' : 'Agregar producto'}</h2>
           <p className="mt-1 text-sm text-muted">
@@ -170,13 +179,46 @@ export function ProductsTab({ products, categories, onAdd, onEdit }: ProductsTab
             <h2 className="font-display text-xl font-semibold">Productos y lista de precios</h2>
             <p className="mt-1 text-sm text-muted">{products.length} productos cargados; los no publicados permanecen disponibles para el historial y el stock.</p>
           </div>
-          <div className="flex min-w-[220px] flex-col gap-1">
+          <div className="flex w-full flex-col gap-1 sm:w-auto sm:min-w-[220px]">
             <label htmlFor="products-search" className={labelClass}>Buscar</label>
             <input id="products-search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Nombre, modelo o código" className={inputClass} />
           </div>
         </div>
 
-        <div className="overflow-x-auto">
+        <ul className="flex flex-col gap-3 md:hidden">
+          {visible.map((product) => (
+            <li key={product.id} className="rounded-xl border border-line p-3">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h3 className="break-words font-semibold">{product.name}</h3>
+                  <p className="text-sm text-muted">Modelo {product.model} · {product.size}</p>
+                  <p className="text-xs text-muted">Código: {product.code}</p>
+                </div>
+                <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${product.active ? 'bg-brand-soft text-brand-dark' : 'bg-slate-100 text-slate-600'}`}>
+                  {product.active ? 'Publicado' : 'Pausado'}
+                </span>
+              </div>
+              <dl className="mt-3 grid grid-cols-2 gap-2 text-sm">
+                <div>
+                  <dt className="text-xs text-muted">Lista</dt>
+                  <dd className="font-semibold">{formatMoney(product.price)}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted">Oferta</dt>
+                  <dd>{product.discount > 0 ? `${formatMoney(finalPrice(product))} (${product.discount}% dto.)` : '—'}</dd>
+                </div>
+              </dl>
+              <button type="button" onClick={() => startEditing(product)} className={`${secondaryButton} mt-3 w-full`}>
+                Editar
+              </button>
+            </li>
+          ))}
+          {visible.length === 0 && (
+            <li className="py-8 text-center text-sm text-muted">No se encontraron productos.</li>
+          )}
+        </ul>
+
+        <div className="hidden overflow-x-auto md:block">
           <table className="w-full min-w-[850px] border-collapse">
             <thead>
               <tr className="border-b border-line">
@@ -208,12 +250,7 @@ export function ProductsTab({ products, categories, onAdd, onEdit }: ProductsTab
                   <td className={tdClass}>
                     <button
                       type="button"
-                      onClick={() => {
-                        setEditingId(product.id);
-                        setDraft(draftFromProduct(product));
-                        setError(null);
-                        setMessage(null);
-                      }}
+                      onClick={() => startEditing(product)}
                       className={secondaryButton}
                     >
                       Editar
