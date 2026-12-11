@@ -62,20 +62,5 @@ export function parseShippingSettings(raw: unknown, current: ShippingSettings = 
     throw new HttpError(400, 'El precio por kilómetro debe ser un monto válido.');
   }
 
-  const freeShippingFrom = body.freeShippingFrom === undefined ? current.freeShippingFrom : body.freeShippingFrom;
-  if (
-    freeShippingFrom !== null &&
-    (typeof freeShippingFrom !== 'number' ||
-      !Number.isFinite(freeShippingFrom) ||
-      freeShippingFrom < 0 ||
-      freeShippingFrom > MAX_MONEY)
-  ) {
-    throw new HttpError(400, 'El monto mínimo para envío gratis es inválido.');
-  }
-  const maxShippingKm = body.maxShippingKm === undefined ? current.maxShippingKm : body.maxShippingKm;
-  if (typeof maxShippingKm !== 'number' || !Number.isFinite(maxShippingKm) || maxShippingKm <= 0 || maxShippingKm > 1000) {
-    throw new HttpError(400, 'La distancia máxima de envío debe ser mayor a 0 y no superar 1000 km.');
-  }
-
-  return { chargeFromKm, pricePerKm, freeShippingFrom, maxShippingKm };
+  return { chargeFromKm, pricePerKm };
 }

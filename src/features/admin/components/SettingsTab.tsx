@@ -37,15 +37,27 @@ export function SettingsTab({
   const [busy, setBusy] = useState(false);
   const [store, setStore] = useState<StoreProfile>(data.settings.store);
   const [shipping, setShipping] = useState<ShippingSettings>(data.settings.shipping);
+  const [storeDirty, setStoreDirty] = useState(false);
+  const [shippingDirty, setShippingDirty] = useState(false);
   const [storeMessage, setStoreMessage] = useState<Message | null>(null);
   const [shippingMessage, setShippingMessage] = useState<Message | null>(null);
   const [configurationBusy, setConfigurationBusy] = useState(false);
   const [backupMessage, setBackupMessage] = useState<Message | null>(null);
 
   useEffect(() => {
-    setStore(data.settings.store);
-    setShipping(data.settings.shipping);
-  }, [data.settings.store, data.settings.shipping]);
+    if (!storeDirty) setStore(data.settings.store);
+    if (!shippingDirty) setShipping(data.settings.shipping);
+  }, [data.settings.store, data.settings.shipping, storeDirty, shippingDirty]);
+
+  const updateStore = <K extends keyof StoreProfile,>(field: K, value: StoreProfile[K]) => {
+    setStore((current) => ({ ...current, [field]: value }));
+    setStoreDirty(true);
+  };
+
+  const updateShipping = <K extends keyof ShippingSettings,>(field: K, value: ShippingSettings[K]) => {
+    setShipping((current) => ({ ...current, [field]: value }));
+    setShippingDirty(true);
+  };
 
   const saveInvestment = async (event: FormEvent) => {
     event.preventDefault();
@@ -68,6 +80,7 @@ export function SettingsTab({
     event: FormEvent,
     patch: SettingsPatch,
     setResult: (value: Message | null) => void,
+    setDirty: (dirty: boolean) => void,
     successText: string,
   ) => {
     event.preventDefault();
@@ -75,7 +88,10 @@ export function SettingsTab({
     const failure = await onUpdateSettings(patch);
     setConfigurationBusy(false);
     setResult(failure ? { ok: false, text: failure } : { ok: true, text: successText });
-    if (!failure && patch.store) await refreshPublicSettings();
+    if (!failure) {
+      setDirty(false);
+      await refreshPublicSettings();
+    }
   };
 
   const restoreBackup = async (event: FormEvent<HTMLFormElement>) => {
@@ -100,6 +116,8 @@ export function SettingsTab({
       const failure = await onRestoreBackup(backup);
       setBackupMessage(failure ? { ok: false, text: failure } : { ok: true, text: 'Respaldo restaurado correctamente.' });
       if (!failure) {
+        setStoreDirty(false);
+        setShippingDirty(false);
         form.reset();
         await refreshPublicSettings();
       }
@@ -126,7 +144,8 @@ export function SettingsTab({
   return (
     <div className="grid grid-cols-1 gap-6">
       <form
-        onSubmit={(event) => void saveConfiguration(event, { store }, setStoreMessage, 'Datos de la tienda guardados.')}
+        autoComplete="off"
+        onSubmit={(event) => void saveConfiguration(event, { store }, setStoreMessage, setStoreDirty, 'Datos de la tienda guardados.')}
         className={`${cardClass} flex flex-col gap-4`}
       >
         <div>
@@ -136,47 +155,47 @@ export function SettingsTab({
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <label className="flex flex-col gap-1 text-sm font-semibold">
             Nombre del negocio
-            <input value={store.name} maxLength={80} onChange={(e) => setStore({ ...store, name: e.target.value })} className={inputClass} />
+            <input value={store.name} maxLength={80} onChange={(e) => updateStore('name', e.target.value)} className={inputClass} />
           </label>
           <label className="flex flex-col gap-1 text-sm font-semibold">
             Descripción breve
-            <input value={store.tagline} maxLength={120} onChange={(e) => setStore({ ...store, tagline: e.target.value })} className={inputClass} />
+            <input value={store.tagline} maxLength={120} onChange={(e) => updateStore('tagline', e.target.value)} className={inputClass} />
           </label>
           <label className="flex flex-col gap-1 text-sm font-semibold">
             WhatsApp del negocio (con código de país)
-            <input value={store.whatsappNumber} maxLength={30} inputMode="tel" onChange={(e) => setStore({ ...store, whatsappNumber: e.target.value })} className={inputClass} placeholder="54911..." />
+            <input value={store.whatsappNumber} maxLength={30} inputMode="tel" onChange={(e) => updateStore('whatsappNumber', e.target.value)} className={inputClass} placeholder="54911..." />
           </label>
           <label className="flex flex-col gap-1 text-sm font-semibold">
             Número visible
-            <input value={store.whatsappDisplay} maxLength={40} onChange={(e) => setStore({ ...store, whatsappDisplay: e.target.value })} className={inputClass} placeholder="+54 ..." />
+            <input value={store.whatsappDisplay} maxLength={40} onChange={(e) => updateStore('whatsappDisplay', e.target.value)} className={inputClass} placeholder="+54 ..." />
           </label>
           <label className="flex flex-col gap-1 text-sm font-semibold">
             Email
-            <input type="email" value={store.email} maxLength={120} onChange={(e) => setStore({ ...store, email: e.target.value })} className={inputClass} />
+            <input type="email" value={store.email} maxLength={120} onChange={(e) => updateStore('email', e.target.value)} className={inputClass} />
           </label>
           <label className="flex flex-col gap-1 text-sm font-semibold">
             Horarios de atención
-            <input value={store.hours} maxLength={160} onChange={(e) => setStore({ ...store, hours: e.target.value })} className={inputClass} />
+            <input value={store.hours} maxLength={160} onChange={(e) => updateStore('hours', e.target.value)} className={inputClass} />
           </label>
           <label className="flex flex-col gap-1 text-sm font-semibold">
             Dirección del local
-            <input value={store.address} maxLength={200} onChange={(e) => setStore({ ...store, address: e.target.value })} className={inputClass} />
+            <input value={store.address} maxLength={200} onChange={(e) => updateStore('address', e.target.value)} className={inputClass} />
           </label>
           <label className="flex flex-col gap-1 text-sm font-semibold">
             Medios de pago
-            <input value={store.paymentMethods} maxLength={240} onChange={(e) => setStore({ ...store, paymentMethods: e.target.value })} className={inputClass} />
+            <input value={store.paymentMethods} maxLength={240} onChange={(e) => updateStore('paymentMethods', e.target.value)} className={inputClass} />
           </label>
           <label className="flex flex-col gap-1 text-sm font-semibold md:col-span-2">
             Título principal de portada
-            <input value={store.heroTitle} maxLength={160} onChange={(e) => setStore({ ...store, heroTitle: e.target.value })} className={inputClass} />
+            <input value={store.heroTitle} maxLength={160} onChange={(e) => updateStore('heroTitle', e.target.value)} className={inputClass} />
           </label>
           <label className="flex flex-col gap-1 text-sm font-semibold md:col-span-2">
             Texto de portada
-            <textarea rows={3} value={store.heroSubtitle} maxLength={320} onChange={(e) => setStore({ ...store, heroSubtitle: e.target.value })} className={inputClass} />
+            <textarea rows={3} value={store.heroSubtitle} maxLength={320} onChange={(e) => updateStore('heroSubtitle', e.target.value)} className={inputClass} />
           </label>
           <label className="flex flex-col gap-1 text-sm font-semibold md:col-span-2">
             Logo (ruta local como /productos/logo.png o URL https; vacío usa el logo actual)
-            <input value={store.logoUrl} maxLength={500} onChange={(e) => setStore({ ...store, logoUrl: e.target.value })} className={inputClass} placeholder="https://... o /productos/logo.png" />
+            <input value={store.logoUrl} maxLength={500} onChange={(e) => updateStore('logoUrl', e.target.value)} className={inputClass} placeholder="https://... o /productos/logo.png" />
           </label>
         </div>
         {storeMessage && <p role={storeMessage.ok ? 'status' : 'alert'} className={`text-sm font-medium ${storeMessage.ok ? 'text-wa' : 'text-danger'}`}>{storeMessage.text}</p>}
@@ -188,13 +207,14 @@ export function SettingsTab({
       </form>
 
       <form
-        onSubmit={(event) => void saveConfiguration(event, { shipping }, setShippingMessage, 'Tarifas de envío guardadas.')}
+        autoComplete="off"
+        onSubmit={(event) => void saveConfiguration(event, { shipping }, setShippingMessage, setShippingDirty, 'Tarifas de envío guardadas.')}
         className={`${cardClass} flex flex-col gap-4`}
       >
         <div>
-          <h2 className="font-display text-xl font-semibold">Tarifas y zona de envío</h2>
+          <h2 className="font-display text-xl font-semibold">Tarifas de envío</h2>
           <p className="mt-1 text-sm text-muted">
-            Por debajo de esta distancia el envío no tiene cargo. Desde allí se cobra el precio indicado por cada kilómetro total; por ejemplo, 2 km a $1.000/km = $2.000.
+            El importe depende únicamente de los kilómetros calculados para la dirección. No hay límite de distancia ni mínimo de compra.
           </p>
         </div>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -206,7 +226,7 @@ export function SettingsTab({
               max={1000}
               step="any"
               value={shipping.chargeFromKm}
-              onChange={(e) => setShipping({ ...shipping, chargeFromKm: Number(e.target.value) })}
+              onChange={(e) => updateShipping('chargeFromKm', Number(e.target.value))}
               className={inputClass}
             />
           </label>
@@ -217,17 +237,9 @@ export function SettingsTab({
               min={0}
               step="any"
               value={shipping.pricePerKm}
-              onChange={(e) => setShipping({ ...shipping, pricePerKm: Number(e.target.value) })}
+              onChange={(e) => updateShipping('pricePerKm', Number(e.target.value))}
               className={inputClass}
             />
-          </label>
-          <label className="flex flex-col gap-1 text-sm font-semibold">
-            Distancia máxima de reparto (km)
-            <input type="number" min={0.1} max={1000} step="any" value={shipping.maxShippingKm} onChange={(e) => setShipping({ ...shipping, maxShippingKm: Number(e.target.value) })} className={inputClass} />
-          </label>
-          <label className="flex flex-col gap-1 text-sm font-semibold">
-            Envío gratis desde ($; vacío = desactivado)
-            <input type="number" min={0} step="any" value={shipping.freeShippingFrom ?? ''} onChange={(e) => setShipping({ ...shipping, freeShippingFrom: e.target.value === '' ? null : Number(e.target.value) })} className={inputClass} />
           </label>
         </div>
         {shippingMessage && <p role={shippingMessage.ok ? 'status' : 'alert'} className={`text-sm font-medium ${shippingMessage.ok ? 'text-wa' : 'text-danger'}`}>{shippingMessage.text}</p>}
@@ -239,7 +251,7 @@ export function SettingsTab({
       </form>
 
       <div className="grid grid-cols-1 gap-6 md:grid-cols-[repeat(auto-fit,minmax(320px,1fr))]">
-      <form onSubmit={saveInvestment} className={`${cardClass} flex flex-col gap-3`}>
+      <form autoComplete="off" onSubmit={saveInvestment} className={`${cardClass} flex flex-col gap-3`}>
         <h2 className="font-display text-xl font-semibold">Inversión inicial</h2>
         <p className="text-sm text-muted">
           Es el capital con el que arrancó el negocio. Todos los resultados se comparan contra este monto.
@@ -270,7 +282,7 @@ export function SettingsTab({
           <button type="button" onClick={exportJson} className={secondaryButton}>Descargar respaldo (JSON)</button>
           <button type="button" onClick={exportCsv} className={secondaryButton}>Exportar movimientos (CSV)</button>
         </div>
-        <form onSubmit={(event) => void restoreBackup(event)} className="flex flex-col items-start gap-3 border-t border-line pt-4">
+        <form autoComplete="off" onSubmit={(event) => void restoreBackup(event)} className="flex flex-col items-start gap-3 border-t border-line pt-4">
           <label htmlFor="backup-file" className={labelClass}>Restaurar un respaldo JSON</label>
           <input id="backup-file" name="backup-file" type="file" accept="application/json,.json" className="max-w-full text-sm" />
           <p className="text-xs text-muted">La restauración reemplaza todos los datos actuales. Descargá un respaldo antes de continuar.</p>

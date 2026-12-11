@@ -1,11 +1,9 @@
-import { MAX_SHIPPING_KM } from '../src/lib/shipping.js';
-
 const ORS = 'https://api.openrouteservice.org';
 const TIMEOUT_MS = 5000;
 
 export type QuoteResult =
   | { status: 'ok'; km: number; label: string }
-  | { status: 'not_found' | 'out_of_range' | 'unavailable'; km?: number };
+  | { status: 'not_found' | 'unavailable'; km?: number };
 
 interface Point {
   lon: number;
@@ -31,7 +29,7 @@ async function getJson(path: string, params: Record<string, string>, key: string
 const isNum = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 
 async function geocode(text: string, key: string, focus?: Point): Promise<{ point: Point; label: string } | null> {
-  const params: Record<string, string> = { text, 'boundary.country': 'AR', size: '1' };
+  const params: Record<string, string> = { text, size: '1' };
   if (focus) {
     params['focus.point.lon'] = String(focus.lon);
     params['focus.point.lat'] = String(focus.lat);
@@ -70,18 +68,18 @@ export function parseDistanceKm(data: unknown): number | null {
   return isNum(meters) ? Math.round(meters / 100) / 10 : null;
 }
 
-export async function quoteShipping(address: string, city: string, maxShippingKm = MAX_SHIPPING_KM): Promise<QuoteResult> {
+export async function quoteShipping(address: string, city = ''): Promise<QuoteResult> {
   const key = process.env.ORS_API_KEY;
   if (!key) return { status: 'unavailable' };
 
-  const cacheKey = `${address} | ${city} | ${maxShippingKm}`.toLowerCase().replace(/\s+/g, ' ').trim();
+  const cacheKey = `${address} | ${city}`.toLowerCase().replace(/\s+/g, ' ').trim();
   const cached = cache.get(cacheKey);
   if (cached) return cached;
 
   try {
     const origin = await getOrigin(key);
     if (!origin) return { status: 'unavailable' };
-    const target = await geocode(`${address}, ${city}, Argentina`, key, origin);
+    const target = await geocode([address, city].filter(Boolean).join(', '), key, origin);
     if (!target) return remember(cacheKey, { status: 'not_found' });
 
     const route = await getJson(
@@ -91,7 +89,6 @@ export async function quoteShipping(address: string, city: string, maxShippingKm
     );
     const km = parseDistanceKm(route);
     if (km === null) return { status: 'unavailable' };
-    if (km > maxShippingKm) return remember(cacheKey, { status: 'out_of_range', km });
     return remember(cacheKey, { status: 'ok', km, label: target.label });
   } catch {
     return { status: 'unavailable' };

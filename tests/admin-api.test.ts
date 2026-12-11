@@ -107,8 +107,6 @@ test('admin can add catalog and movement data and save store and shipping settin
     shipping: {
       chargeFromKm: 2,
       pricePerKm: 1000,
-      freeShippingFrom: null,
-      maxShippingKm: 30,
     },
     initialInvestment: 5000,
   };
