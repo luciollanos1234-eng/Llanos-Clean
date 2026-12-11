@@ -16,7 +16,8 @@ export const DEFAULT_STORE_PROFILE: StoreProfile = {
 };
 
 export const DEFAULT_SHIPPING_SETTINGS: ShippingSettings = {
-  tiers: [],
+  chargeFromKm: 2,
+  pricePerKm: 1000,
   freeShippingFrom: null,
   maxShippingKm: 30,
 };
