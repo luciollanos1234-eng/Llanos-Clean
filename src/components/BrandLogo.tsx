@@ -5,9 +5,10 @@ import { useTheme } from '@/theme/ThemeProvider';
 interface BrandLogoProps {
   alt: string;
   className: string;
+  srcOverride?: string;
 }
 
-export function BrandLogo({ alt, className }: BrandLogoProps) {
+export function BrandLogo({ alt, className, srcOverride }: BrandLogoProps) {
   const { isDark } = useTheme();
-  return <img src={isDark ? lightLogo : darkLogo} alt={alt} className={className} />;
+  return <img src={srcOverride || (isDark ? lightLogo : darkLogo)} alt={alt} className={className} />;
 }

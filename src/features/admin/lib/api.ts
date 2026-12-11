@@ -1,5 +1,6 @@
 import type { CategoryDraft, ProductCatalog, ProductDraft } from '@/types';
 import type { AdminSnapshot, NewMovement, OrderStatus } from '../types';
+import type { ShippingSettings, StoreProfile } from '@/types';
 
 export const UNAUTHORIZED_EVENT = 'admin:unauthorized';
 
@@ -38,6 +39,8 @@ export interface SettingsPatch {
   initialInvestment?: number;
   investmentDate?: string;
   minStock?: Record<string, number>;
+  store?: StoreProfile;
+  shipping?: ShippingSettings;
 }
 
 export const catalogApi = {
@@ -50,6 +53,7 @@ export const adminApi = {
   logout: () => request<{ ok: true }>('POST', '/api/auth/logout'),
 
   getData: () => request<AdminSnapshot>('GET', '/api/admin/data'),
+  restoreBackup: (backup: unknown) => request<AdminSnapshot>('POST', '/api/admin/backup/restore', backup),
   addCategory: (category: CategoryDraft) => request<AdminSnapshot>('POST', '/api/admin/categories', category),
   editCategory: (id: string, category: CategoryDraft) =>
     request<AdminSnapshot>('PUT', `/api/admin/categories/${encodeURIComponent(id)}`, category),
@@ -59,6 +63,8 @@ export const adminApi = {
   editProduct: (id: string, product: ProductDraft) =>
     request<AdminSnapshot>('PUT', `/api/admin/products/${encodeURIComponent(id)}`, product),
   addMovement: (movement: NewMovement) => request<AdminSnapshot>('POST', '/api/admin/movements', movement),
+  updateMovement: (id: string, movement: NewMovement) =>
+    request<AdminSnapshot>('PUT', `/api/admin/movements/${encodeURIComponent(id)}`, movement),
   deleteMovement: (id: string) => request<AdminSnapshot>('DELETE', `/api/admin/movements/${encodeURIComponent(id)}`),
   updateSettings: (patch: SettingsPatch) => request<AdminSnapshot>('PATCH', '/api/admin/settings', patch),
   setOrderStatus: (id: string, status: OrderStatus, date?: string) =>

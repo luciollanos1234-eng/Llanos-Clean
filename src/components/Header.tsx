@@ -1,5 +1,5 @@
-import { STORE } from '@/config';
 import { formatMoney } from '@/lib/format';
+import { useStoreSettings } from '@/hooks/StoreSettingsProvider';
 import { BrandLogo } from '@/components/BrandLogo';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { NavLink } from 'react-router-dom';
@@ -12,13 +12,15 @@ interface HeaderProps {
 }
 
 export function Header({ query, onQueryChange, totalUnits, total }: HeaderProps) {
+  const { store } = useStoreSettings();
   return (
     <header className="contents sm:block sm:border-b sm:border-line sm:bg-white dark:sm:bg-slate-900">
       <div className="contents sm:mx-auto sm:flex sm:max-w-[1280px] sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-8 sm:gap-y-4 sm:px-6 sm:py-4">
         <div className="order-1 flex w-full items-center justify-between gap-3 bg-white px-4 py-4 dark:bg-slate-900 sm:order-none sm:w-auto sm:justify-start sm:bg-transparent sm:px-0 sm:py-0">
           <BrandLogo
-            alt={`${STORE.name} - ${STORE.tagline}`}
+            alt={`${store.name} - ${store.tagline}`}
             className="h-10 w-auto max-w-[calc(100vw-188px)] sm:h-12 sm:max-w-none"
+            srcOverride={store.logoUrl}
           />
           <ThemeToggle />
         </div>

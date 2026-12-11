@@ -89,6 +89,7 @@ function persist(file: string, catalog: ProductCatalog): Promise<void> {
 export interface CatalogRepository {
   get(): ProductCatalog;
   refresh(): Promise<void>;
+  replace(catalog: ProductCatalog): Promise<ProductCatalog>;
   createProduct(draft: ProductDraft): Promise<ProductCatalog>;
   editProduct(id: string, draft: ProductDraft): Promise<ProductCatalog>;
   createCategory(draft: CategoryDraft): Promise<ProductCatalog>;
@@ -249,6 +250,14 @@ export class CatalogStore implements CatalogRepository {
         throw new HttpError(409, 'Reasigná los productos antes de eliminar esta categoría.');
       }
       catalog.categories = catalog.categories.filter((item) => item.id !== id);
+    });
+  }
+
+  replace(catalog: ProductCatalog): Promise<ProductCatalog> {
+    const validated = parseCatalog(catalog);
+    return this.update((current) => {
+      current.categories = validated.categories;
+      current.products = validated.products;
     });
   }
 

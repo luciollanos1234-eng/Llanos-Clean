@@ -1,5 +1,6 @@
 import type { Product } from '@/types';
 import { MOVEMENT_LABELS } from '../constants';
+import { expenseCategory } from '../expenseCategories';
 import type { LedgerEntry } from './accounting';
 
 export function downloadFile(filename: string, content: string, mime: string): void {
@@ -35,13 +36,14 @@ export function movementAmount(entry: LedgerEntry): number {
 
 /** CSV con separador ";" y BOM para que Excel en español lo abra bien. */
 export function ledgerToCsv(ledger: LedgerEntry[], productById: Map<string, Product>): string {
-  const header = ['Fecha', 'Tipo', 'Código', 'Producto', 'Cantidad', 'Importe', 'Nota'];
+  const header = ['Fecha', 'Tipo', 'Categoría', 'Código', 'Producto', 'Cantidad', 'Importe', 'Nota'];
   const rows = ledger.map((entry) => {
     const { movement } = entry;
     const product = 'productId' in movement ? productById.get(movement.productId) : undefined;
     return [
       movement.date,
       MOVEMENT_LABELS[movement.type],
+      movement.type === 'expense' ? expenseCategory(movement.expenseCategory).label : '',
       product?.code ?? '',
       product?.name ?? '',
       'quantity' in movement ? movement.quantity : '',
