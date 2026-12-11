@@ -1,5 +1,5 @@
 import type { NewMovement } from '../types';
-import { EXPENSE_CATEGORIES } from '../expenseCategories';
+import { EXPENSE_CATEGORIES } from '../expenseCategories.js';
 
 /** Validación pura (sin DOM ni Node) usada por el servidor para aceptar movimientos. */
 const MAX_NOTE = 200;
