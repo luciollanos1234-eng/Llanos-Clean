@@ -1,13 +1,6 @@
 import { formatMoney } from './format.js';
-import { DEFAULT_SHIPPING_SETTINGS } from '../defaults';
+import { DEFAULT_SHIPPING_SETTINGS } from '../defaults.js';
 import type { ShippingSettings } from '../types';
-
-export interface ShippingTier {
-  upToKm: number;
-  price: number;
-}
-
-export const SHIPPING_TIERS: ShippingTier[] = DEFAULT_SHIPPING_SETTINGS.tiers;
 export const FREE_SHIPPING_FROM: number | null = DEFAULT_SHIPPING_SETTINGS.freeShippingFrom;
 export const MAX_SHIPPING_KM = DEFAULT_SHIPPING_SETTINGS.maxShippingKm;
 
@@ -27,10 +20,8 @@ export function shippingFee(
 ): number | null {
   if (km === null || !Number.isFinite(km) || km > settings.maxShippingKm) return null;
   if (settings.freeShippingFrom !== null && subtotal >= settings.freeShippingFrom) return 0;
-  const tier = [...settings.tiers]
-    .sort((a, b) => a.upToKm - b.upToKm)
-    .find((item) => km <= item.upToKm);
-  return tier ? tier.price : null;
+  if (km < settings.chargeFromKm) return 0;
+  return Math.round(km * settings.pricePerKm);
 }
 
 export function feeText(delivery: DeliveryInfo | undefined): string {

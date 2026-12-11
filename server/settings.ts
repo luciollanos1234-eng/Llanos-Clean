@@ -43,29 +43,23 @@ export function parseStoreProfile(raw: unknown, current: StoreProfile = DEFAULT_
 export function parseShippingSettings(raw: unknown, current: ShippingSettings = DEFAULT_SHIPPING_SETTINGS): ShippingSettings {
   if (typeof raw !== 'object' || raw === null) throw new HttpError(400, 'Configuración de envío inválida.');
   const body = raw as Record<string, unknown>;
-  const tiersRaw = body.tiers === undefined ? current.tiers : body.tiers;
-  if (!Array.isArray(tiersRaw) || tiersRaw.length > 50) throw new HttpError(400, 'Tramos de envío inválidos.');
-
-  const tiers = tiersRaw.map((rawTier) => {
-    if (typeof rawTier !== 'object' || rawTier === null) throw new HttpError(400, 'Tramo de envío inválido.');
-    const tier = rawTier as Record<string, unknown>;
-    if (
-      typeof tier.upToKm !== 'number' ||
-      !Number.isFinite(tier.upToKm) ||
-      tier.upToKm <= 0 ||
-      tier.upToKm > 1000 ||
-      typeof tier.price !== 'number' ||
-      !Number.isFinite(tier.price) ||
-      tier.price < 0 ||
-      tier.price > MAX_MONEY
-    ) {
-      throw new HttpError(400, 'Cada tramo debe tener una distancia y un precio válidos.');
-    }
-    return { upToKm: tier.upToKm, price: tier.price };
-  });
-  tiers.sort((a, b) => a.upToKm - b.upToKm);
-  if (tiers.some((tier, index) => index > 0 && tier.upToKm === tiers[index - 1].upToKm)) {
-    throw new HttpError(400, 'No puede haber dos tramos con la misma distancia.');
+  const chargeFromKm = body.chargeFromKm === undefined ? current.chargeFromKm : body.chargeFromKm;
+  if (
+    typeof chargeFromKm !== 'number' ||
+    !Number.isFinite(chargeFromKm) ||
+    chargeFromKm < 0 ||
+    chargeFromKm > 1000
+  ) {
+    throw new HttpError(400, 'La distancia desde la que se cobra debe estar entre 0 y 1000 km.');
+  }
+  const pricePerKm = body.pricePerKm === undefined ? current.pricePerKm : body.pricePerKm;
+  if (
+    typeof pricePerKm !== 'number' ||
+    !Number.isFinite(pricePerKm) ||
+    pricePerKm < 0 ||
+    pricePerKm > MAX_MONEY
+  ) {
+    throw new HttpError(400, 'El precio por kilómetro debe ser un monto válido.');
   }
 
   const freeShippingFrom = body.freeShippingFrom === undefined ? current.freeShippingFrom : body.freeShippingFrom;
@@ -83,5 +77,5 @@ export function parseShippingSettings(raw: unknown, current: ShippingSettings = 
     throw new HttpError(400, 'La distancia máxima de envío debe ser mayor a 0 y no superar 1000 km.');
   }
 
-  return { tiers, freeShippingFrom, maxShippingKm };
+  return { chargeFromKm, pricePerKm, freeShippingFrom, maxShippingKm };
 }

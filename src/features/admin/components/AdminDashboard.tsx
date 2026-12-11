@@ -131,12 +131,12 @@ export function AdminDashboard() {
 
       <div className="md:pl-60">
         <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/95 backdrop-blur dark:border-slate-700 dark:bg-slate-900/95">
-          <div className="flex min-h-16 items-center justify-between gap-2 px-4 md:px-8">
-            <div className="min-w-0">
+          <div className="flex min-h-16 flex-wrap items-center justify-between gap-2 px-4 py-2 md:flex-nowrap md:px-8 md:py-0">
+            <div className="min-w-0 w-full md:flex-1">
               <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Panel privado</p>
-              <h1 className="break-words font-display text-xl font-bold text-slate-900 dark:text-slate-100">{activeLabel}</h1>
+              <h1 className="font-display text-xl font-bold text-slate-900 dark:text-slate-100">{activeLabel}</h1>
             </div>
-            <div className="flex shrink-0 items-center gap-2">
+            <div className="ml-auto flex shrink-0 items-center gap-2">
               <ThemeToggle compact />
               <div className="flex items-center gap-2 md:hidden">
                 <Link
