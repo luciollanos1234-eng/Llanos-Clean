@@ -46,6 +46,10 @@ export function useAdminData() {
   }, []);
 
   const addMovement = useCallback((movement: NewMovement) => run(() => adminApi.addMovement(movement)), [run]);
+  const updateMovement = useCallback(
+    (id: string, movement: NewMovement) => run(() => adminApi.updateMovement(id, movement)),
+    [run],
+  );
   const addCategory = useCallback((category: CategoryDraft) => run(() => adminApi.addCategory(category)), [run]);
   const editCategory = useCallback(
     (id: string, category: CategoryDraft) => run(() => adminApi.editCategory(id, category)),
@@ -59,6 +63,7 @@ export function useAdminData() {
   );
   const deleteMovement = useCallback((id: string) => run(() => adminApi.deleteMovement(id)), [run]);
   const updateSettings = useCallback((patch: SettingsPatch) => run(() => adminApi.updateSettings(patch)), [run]);
+  const restoreBackup = useCallback((backup: unknown) => run(() => adminApi.restoreBackup(backup)), [run]);
   const setOrderStatus = useCallback(
     (id: string, status: OrderStatus, date?: string) => run(() => adminApi.setOrderStatus(id, status, date)),
     [run],
@@ -74,8 +79,10 @@ export function useAdminData() {
     addProduct,
     editProduct,
     addMovement,
+    updateMovement,
     deleteMovement,
     updateSettings,
+    restoreBackup,
     setOrderStatus,
   };
 }

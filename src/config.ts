@@ -1,16 +1,7 @@
-/** Datos de la tienda. Reemplazá los marcadores [ENTRE CORCHETES] por los reales. */
+import { DEFAULT_STORE_PROFILE } from './defaults';
+
+/** Valores iniciales; el panel puede reemplazarlos desde la configuración persistida. */
 export const STORE = {
-  name: 'LLANOS CLEAN',
-  tagline: 'Artículos de limpieza',
-  /** Solo dígitos, con código de país. Se configura en .env (VITE_WHATSAPP_NUMBER). */
-  whatsappNumber: (import.meta.env.VITE_WHATSAPP_NUMBER ?? '').replace(/\D/g, ''),
-  whatsappDisplay: '+54 381-304 2843',
-  email: 'luciollanos1234@gmail.com',
- /*  freeShippingFrom: '[MONTO]', */
- /*  wholesaleFrom: '[CANTIDAD]', */
-  hours: 'De Lunes a Viernes, de 8:00 a 17:00 hs',
-  /* dispatchHours: '[X] hs', */
-  address: 'pje. ramon y cajal 143',
-  /* wholesaleTerms: '[CONDICIONES]', */
-  paymentMethods: 'Transferencias y Efectivo',
-} as const;
+  ...DEFAULT_STORE_PROFILE,
+  whatsappNumber: (import.meta.env.VITE_WHATSAPP_NUMBER ?? DEFAULT_STORE_PROFILE.whatsappNumber).replace(/\D/g, ''),
+};

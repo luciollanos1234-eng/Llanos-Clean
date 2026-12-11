@@ -1,5 +1,6 @@
 
 import { Link } from 'react-router-dom';
+import { useStoreSettings } from '@/hooks/StoreSettingsProvider';
 
 interface HeroProps {
   totalProducts: number;
@@ -23,6 +24,7 @@ function Stat({ value, label, className }: StatProps) {
 }
 
 export function Hero({ totalProducts, totalOffers, totalCategories }: HeroProps) {
+  const { store } = useStoreSettings();
   return (
     <section className="bg-white dark:bg-slate-900">
       <div className="mx-auto flex max-w-[1280px] flex-wrap items-center gap-5 px-4 py-6 sm:gap-8 sm:px-6 sm:py-12">
@@ -31,11 +33,10 @@ export function Hero({ totalProducts, totalOffers, totalCategories }: HeroProps)
             Catálogo completo · Edición 2026
           </span>
           <h1 className="font-display text-3xl font-bold leading-[1.05] tracking-tight sm:text-5xl">
-            Todo lo que necesitás para dejar cada espacio impecable
+            {store.heroTitle}
           </h1>
           <p className="max-w-[560px] text-[15px] leading-relaxed text-strong sm:text-[17px]">
-            Más de {Math.floor(totalProducts / 10) * 10} productos en {totalCategories} categorías, con modelo,
-            presentación y precio por unidad. Filtrá, ordená y armá tu pedido en minutos.
+            {store.heroSubtitle}
           </p>
           <div className="flex flex-wrap gap-3">
             <a

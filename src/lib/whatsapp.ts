@@ -1,5 +1,7 @@
 import type { CartLine, CustomerData } from '@/types';
+import type { StoreProfile } from '@/types';
 import { formatMoney } from './format';
+import { feeText, type DeliveryInfo } from './shipping';
 
 interface OrderSummary {
   customer: CustomerData;
@@ -8,14 +10,32 @@ interface OrderSummary {
   total: number;
   /** Número asignado por el servidor; null si el pedido no pudo registrarse. */
   orderNumber?: number | null;
+  delivery: DeliveryInfo;
+  store: StoreProfile;
 }
 
 /** Arma el texto del pedido que se envía por WhatsApp. */
-export function buildOrderMessage({ customer, lines, totalUnits, total, orderNumber }: OrderSummary): string {
+export function buildOrderMessage({
+  customer,
+  lines,
+  totalUnits,
+  total,
+  orderNumber,
+  delivery,
+  store,
+}: OrderSummary): string {
+  const deliveryRows =
+    delivery.method === 'pickup'
+      ? [`Entrega: retiro en el local (${store.address})`]
+      : [
+          `Dirección de envío: ${customer.address.trim()}, ${customer.city.trim()}`,
+          ...(delivery.resolvedAddress ? [`Ubicación detectada: ${delivery.resolvedAddress}`] : []),
+          ...(delivery.km !== null ? [`Distancia: ${delivery.km} km`] : []),
+        ];
   const rows = [
     orderNumber ? `*Nuevo pedido N° ${orderNumber}*` : '*Nuevo pedido*',
     `Cliente: ${customer.name.trim()}`,
-    `Dirección de envío: ${customer.address.trim()}, ${customer.city.trim()}`,
+    ...deliveryRows,
     '',
     'Productos:',
     ...lines.map(
@@ -24,7 +44,11 @@ export function buildOrderMessage({ customer, lines, totalUnits, total, orderNum
     ),
     '',
     `Cantidad total: ${totalUnits} unidades`,
-    `Total a cobrar: ${formatMoney(total)} (envío a coordinar)`,
+    `Productos: ${formatMoney(total)}`,
+    feeText(delivery),
+    delivery.fee === null
+      ? `Total a cobrar: ${formatMoney(total)} + envío a coordinar`
+      : `Total a cobrar: ${formatMoney(total + delivery.fee)}`,
     `Volvé a comprar: ${window.location.origin}`,
   ];
 

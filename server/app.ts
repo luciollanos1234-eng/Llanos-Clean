@@ -20,7 +20,7 @@ export function createApp(config: Config, store: DataStore, catalog: CatalogRepo
     next();
   });
 
-  app.use(express.json({ limit: '50kb' }));
+  app.use(express.json({ limit: '4mb' }));
 
   // Defensa extra contra CSRF: los cambios solo se aceptan desde el mismo origen del sitio.
   app.use('/api', (req: Request, _res: Response, next: NextFunction) => {
