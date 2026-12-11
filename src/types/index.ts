@@ -53,8 +53,6 @@ export interface StoreProfile {
 export interface ShippingSettings {
   chargeFromKm: number;
   pricePerKm: number;
-  freeShippingFrom: number | null;
-  maxShippingKm: number;
 }
 
 export type SortKey = 'featured' | 'price-asc' | 'price-desc' | 'name';

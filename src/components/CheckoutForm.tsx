@@ -42,13 +42,13 @@ export function CheckoutForm({ lines, totalUnits, total, onOrderSent }: Checkout
     ? {
         method,
         km: quoteKm,
-        fee: shippingFee(quoteKm, total, shippingSettings),
+      fee: shippingFee(quoteKm, shippingSettings),
         resolvedAddress: quote?.status === 'ok' ? quote.label : undefined,
       }
     : { method, km: null, fee: 0 };
 
   const calculate = async () => {
-    if (!customer.address.trim() || !customer.city.trim()) {
+    if (!customer.address.trim()) {
       setTried(true);
       return;
     }
@@ -62,7 +62,6 @@ export function CheckoutForm({ lines, totalUnits, total, onOrderSent }: Checkout
   if (!firstName.trim()) missing.push('tu nombre');
   if (!lastName.trim()) missing.push('tu apellido');
   if (shipping && !customer.address.trim()) missing.push('la dirección de envío');
-  if (shipping && !customer.city.trim()) missing.push('la localidad');
   const ready = missing.length === 0;
 
   const handleSend = async () => {
@@ -214,7 +213,7 @@ export function CheckoutForm({ lines, totalUnits, total, onOrderSent }: Checkout
           />
 
           <label htmlFor="customer-city" className="text-sm font-semibold">
-            Localidad
+            Localidad (opcional)
           </label>
           <input
             id="customer-city"
@@ -242,8 +241,6 @@ export function CheckoutForm({ lines, totalUnits, total, onOrderSent }: Checkout
                 </>
               )}
               {quote.status === 'not_found' && 'No encontramos esa dirección. Revisá calle, número y localidad.'}
-              {quote.status === 'out_of_range' &&
-                `Queda a ${quote.km} km: fuera de nuestra zona de reparto. Consultanos por WhatsApp.`}
               {quote.status === 'unavailable' && 'No pudimos calcular la distancia ahora. El envío se coordina por WhatsApp.'}
             </p>
           )}
