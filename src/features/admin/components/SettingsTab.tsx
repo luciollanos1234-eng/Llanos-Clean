@@ -78,13 +78,6 @@ export function SettingsTab({
     if (!failure && patch.store) await refreshPublicSettings();
   };
 
-  const updateTier = (index: number, field: 'upToKm' | 'price', value: number) => {
-    setShipping((current) => ({
-      ...current,
-      tiers: current.tiers.map((tier, tierIndex) => tierIndex === index ? { ...tier, [field]: value } : tier),
-    }));
-  };
-
   const restoreBackup = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = event.currentTarget;
@@ -200,27 +193,34 @@ export function SettingsTab({
       >
         <div>
           <h2 className="font-display text-xl font-semibold">Tarifas y zona de envío</h2>
-          <p className="mt-1 text-sm text-muted">Los tramos se aplican por distancia de calle. Si no cargás tramos, el envío queda a coordinar.</p>
-        </div>
-        <div className="flex flex-col gap-3">
-          {shipping.tiers.map((tier, index) => (
-            <div key={index} className="grid grid-cols-[1fr_1fr_auto] items-end gap-3">
-              <label className="flex flex-col gap-1 text-sm font-semibold">
-                Hasta (km)
-                <input type="number" min={0.1} step="any" value={tier.upToKm} onChange={(e) => updateTier(index, 'upToKm', Number(e.target.value))} className={inputClass} />
-              </label>
-              <label className="flex flex-col gap-1 text-sm font-semibold">
-                Precio ($)
-                <input type="number" min={0} step="any" value={tier.price} onChange={(e) => updateTier(index, 'price', Number(e.target.value))} className={inputClass} />
-              </label>
-              <button type="button" onClick={() => setShipping((current) => ({ ...current, tiers: current.tiers.filter((_, tierIndex) => tierIndex !== index) }))} className={secondaryButton}>Quitar</button>
-            </div>
-          ))}
-          <button type="button" onClick={() => setShipping((current) => ({ ...current, tiers: [...current.tiers, { upToKm: (current.tiers.at(-1)?.upToKm ?? 0) + 5, price: 0 }] }))} className={`${secondaryButton} self-start`}>
-            Agregar tramo
-          </button>
+          <p className="mt-1 text-sm text-muted">
+            Por debajo de esta distancia el envío no tiene cargo. Desde allí se cobra el precio indicado por cada kilómetro total; por ejemplo, 2 km a $1.000/km = $2.000.
+          </p>
         </div>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <label className="flex flex-col gap-1 text-sm font-semibold">
+            Cobrar desde (km)
+            <input
+              type="number"
+              min={0}
+              max={1000}
+              step="any"
+              value={shipping.chargeFromKm}
+              onChange={(e) => setShipping({ ...shipping, chargeFromKm: Number(e.target.value) })}
+              className={inputClass}
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-sm font-semibold">
+            Precio por kilómetro ($)
+            <input
+              type="number"
+              min={0}
+              step="any"
+              value={shipping.pricePerKm}
+              onChange={(e) => setShipping({ ...shipping, pricePerKm: Number(e.target.value) })}
+              className={inputClass}
+            />
+          </label>
           <label className="flex flex-col gap-1 text-sm font-semibold">
             Distancia máxima de reparto (km)
             <input type="number" min={0.1} max={1000} step="any" value={shipping.maxShippingKm} onChange={(e) => setShipping({ ...shipping, maxShippingKm: Number(e.target.value) })} className={inputClass} />

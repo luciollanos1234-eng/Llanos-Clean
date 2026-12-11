@@ -51,7 +51,8 @@ export interface StoreProfile {
 }
 
 export interface ShippingSettings {
-  tiers: { upToKm: number; price: number }[];
+  chargeFromKm: number;
+  pricePerKm: number;
   freeShippingFrom: number | null;
   maxShippingKm: number;
 }

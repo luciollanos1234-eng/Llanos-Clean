@@ -3,6 +3,7 @@ import { dirname } from 'node:path';
 import type { ServerData } from '../src/features/admin/types';
 import { DEFAULT_SHIPPING_SETTINGS, DEFAULT_STORE_PROFILE } from '../src/defaults.js';
 import { todayISO } from '../src/lib/format.js';
+import { parseShippingSettings } from './settings.js';
 
 export interface DataStore {
   get(): ServerData;
@@ -41,7 +42,10 @@ export function parseServerData(raw: unknown): ServerData {
   }
   const parsed = data as ServerData;
   parsed.settings.store ??= structuredClone(DEFAULT_STORE_PROFILE);
-  parsed.settings.shipping ??= structuredClone(DEFAULT_SHIPPING_SETTINGS);
+  parsed.settings.shipping = parseShippingSettings(
+    parsed.settings.shipping ?? structuredClone(DEFAULT_SHIPPING_SETTINGS),
+    DEFAULT_SHIPPING_SETTINGS,
+  );
   return parsed;
 }
 
