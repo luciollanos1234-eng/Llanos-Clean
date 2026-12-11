@@ -11,7 +11,6 @@ import { HttpError } from './errors.js';
 import { changeOrderStatus, createOrder, ORDER_STATUSES, parseOrderInput } from './orders.js';
 import { notifyNewOrder } from './notify.js';
 import { shippingFee, type DeliveryInfo } from '../src/lib/shipping.js';
-import { finalPrice } from '../src/lib/pricing.js';
 import { quoteShipping } from './shipping.js';
 import { parseShippingSettings, parseStoreProfile } from './settings.js';
 import { parseAdminBackup } from './backup.js';
@@ -51,12 +50,13 @@ export function createRouter(store: DataStore, catalog: CatalogRepository, auth:
       const ip = clientIp(req);
       if (quoteLimiter.tooMany(ip)) throw new HttpError(429, 'Demasiados cálculos. Probá de nuevo más tarde.');
       const { address, city } = (req.body ?? {}) as Record<string, unknown>;
-      if (typeof address !== 'string' || typeof city !== 'string' || !address.trim() || !city.trim()) {
-        throw new HttpError(400, 'Completá la dirección y la localidad.');
+      if (typeof address !== 'string' || (city !== undefined && typeof city !== 'string') || !address.trim()) {
+        throw new HttpError(400, 'Completá la dirección.');
       }
-      if (address.length > 200 || city.length > 100) throw new HttpError(400, 'Dirección demasiado larga.');
+      const cityText = typeof city === 'string' ? city.trim() : '';
+      if (address.length > 200 || cityText.length > 100) throw new HttpError(400, 'Dirección demasiado larga.');
       quoteLimiter.record(ip);
-      res.json(await quoteShipping(address.trim(), city.trim(), store.get().settings.shipping.maxShippingKm));
+      res.json(await quoteShipping(address.trim(), cityText));
     }),
   );
 
@@ -68,19 +68,14 @@ export function createRouter(store: DataStore, catalog: CatalogRepository, auth:
       if (orderLimiter.tooMany(ip)) throw new HttpError(429, 'Demasiados pedidos. Probá de nuevo más tarde.');
       const input = parseOrderInput(req.body, catalog.get().products);
       orderLimiter.record(ip);
-      const products = catalog.get().products;
-      const productsTotal = input.items.reduce((sum, item) => {
-        const product = products.find((candidate) => candidate.id === item.productId);
-        return sum + (product ? item.quantity * finalPrice(product) : 0);
-      }, 0);
       if (input.method === 'shipping') {
         const shippingSettings = store.get().settings.shipping;
-        const quote = await quoteShipping(input.customer.address, input.customer.city, shippingSettings.maxShippingKm);
-        const km = quote.status === 'ok' || quote.status === 'out_of_range' ? (quote.km ?? null) : null;
+        const quote = await quoteShipping(input.customer.address, input.customer.city);
+        const km = quote.status === 'ok' ? quote.km : null;
         const delivery: DeliveryInfo = {
           method: 'shipping',
           km,
-          fee: quote.status === 'ok' ? shippingFee(km, productsTotal, shippingSettings) : null,
+          fee: quote.status === 'ok' ? shippingFee(km, shippingSettings) : null,
           ...(quote.status === 'ok' ? { resolvedAddress: quote.label } : {}),
         };
         input.delivery = delivery;
