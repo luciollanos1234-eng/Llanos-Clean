@@ -30,3 +30,15 @@ Recomendado: imagen cuadrada, fondo claro y menos de 300 KB. Sin foto, la tarjet
 ## Estadísticas de visitas
 
 `index.html` incluye el script de Vercel Web Analytics (sin dependencias). Activalo en Vercel > Analytics; mientras no esté activado no hace nada.
+
+## Retiro y cálculo de envío
+
+En el checkout el cliente puede elegir envío a domicilio o retiro en el local. El envío calcula la distancia por calle con OpenRouteService; el servidor vuelve a calcularla al registrar el pedido. La clave nunca se envía al navegador.
+
+1. Creá una cuenta gratuita en [openrouteservice.org](https://openrouteservice.org/) y generá una API key desde tu perfil.
+2. En Vercel > Settings > Environment Variables agregá `ORS_API_KEY` y el origen del local: `SHIPPING_ORIGIN_LAT` + `SHIPPING_ORIGIN_LNG`, o `SHIPPING_ORIGIN_ADDRESS`.
+3. Aplicá las variables a Production (y Preview si corresponde) y hacé un redeploy.
+
+No pegues la clave en el repositorio ni uses un nombre `VITE_` para esa variable. Si no está configurada o el servicio no responde, los pedidos siguen funcionando y el envío queda a coordinar.
+
+Las tarifas todavía se definen en `src/lib/shipping.ts`: `SHIPPING_TIERS`, `FREE_SHIPPING_FROM` y `MAX_SHIPPING_KM`. Para editar precios, textos del local, horarios y datos de contacto sin tocar código, habría que sumar esos campos a Configuración del panel.

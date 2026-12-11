@@ -9,6 +9,12 @@ import type { CatalogRepository } from './catalog';
 import type { DataStore } from './db';
 import { HttpError } from './errors.js';
 import { changeOrderStatus, createOrder, ORDER_STATUSES, parseOrderInput } from './orders.js';
+import { notifyNewOrder } from './notify.js';
+import { shippingFee, type DeliveryInfo } from '../src/lib/shipping.js';
+import { finalPrice } from '../src/lib/pricing.js';
+import { quoteShipping } from './shipping.js';
+import { parseShippingSettings, parseStoreProfile } from './settings.js';
+import { parseAdminBackup } from './backup.js';
 
 /** Permite handlers async: cualquier error pasa al manejador de errores de Express. */
 const wrap =
@@ -22,6 +28,7 @@ const wrap =
 export function createRouter(store: DataStore, catalog: CatalogRepository, auth: Auth): Router {
   const router = Router();
   const orderLimiter = createLimiter(15, 60 * 60_000);
+  const quoteLimiter = createLimiter(30, 60 * 60_000);
   const adminData = () => ({ ...store.get(), ...catalog.get() });
 
   router.get('/health', (_req, res) => {
@@ -32,6 +39,26 @@ export function createRouter(store: DataStore, catalog: CatalogRepository, auth:
     const data = catalog.get();
     res.json({ categories: data.categories, products: data.products.filter((product) => product.active) });
   });
+  router.get('/store-settings', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const settings = store.get().settings;
+    res.json({ store: settings.store, shipping: settings.shipping });
+  });
+
+  router.post(
+    '/shipping/quote',
+    wrap(async (req, res) => {
+      const ip = clientIp(req);
+      if (quoteLimiter.tooMany(ip)) throw new HttpError(429, 'Demasiados cálculos. Probá de nuevo más tarde.');
+      const { address, city } = (req.body ?? {}) as Record<string, unknown>;
+      if (typeof address !== 'string' || typeof city !== 'string' || !address.trim() || !city.trim()) {
+        throw new HttpError(400, 'Completá la dirección y la localidad.');
+      }
+      if (address.length > 200 || city.length > 100) throw new HttpError(400, 'Dirección demasiado larga.');
+      quoteLimiter.record(ip);
+      res.json(await quoteShipping(address.trim(), city.trim(), store.get().settings.shipping.maxShippingKm));
+    }),
+  );
 
   // ---- Público: la tienda envía el pedido acá ----
   router.post(
@@ -41,8 +68,28 @@ export function createRouter(store: DataStore, catalog: CatalogRepository, auth:
       if (orderLimiter.tooMany(ip)) throw new HttpError(429, 'Demasiados pedidos. Probá de nuevo más tarde.');
       const input = parseOrderInput(req.body, catalog.get().products);
       orderLimiter.record(ip);
+      const products = catalog.get().products;
+      const productsTotal = input.items.reduce((sum, item) => {
+        const product = products.find((candidate) => candidate.id === item.productId);
+        return sum + (product ? item.quantity * finalPrice(product) : 0);
+      }, 0);
+      if (input.method === 'shipping') {
+        const shippingSettings = store.get().settings.shipping;
+        const quote = await quoteShipping(input.customer.address, input.customer.city, shippingSettings.maxShippingKm);
+        const km = quote.status === 'ok' || quote.status === 'out_of_range' ? (quote.km ?? null) : null;
+        const delivery: DeliveryInfo = {
+          method: 'shipping',
+          km,
+          fee: quote.status === 'ok' ? shippingFee(km, productsTotal, shippingSettings) : null,
+          ...(quote.status === 'ok' ? { resolvedAddress: quote.label } : {}),
+        };
+        input.delivery = delivery;
+      } else {
+        input.delivery = { method: 'pickup', km: null, fee: 0 };
+      }
       const order = await store.update((data) => createOrder(data, input, catalog.get().products));
-      res.status(201).json({ number: order.number });
+      await notifyNewOrder(order);
+      res.status(201).json({ number: order.number, delivery: order.delivery });
     }),
   );
 
@@ -60,6 +107,27 @@ export function createRouter(store: DataStore, catalog: CatalogRepository, auth:
   admin.get('/data', (_req, res) => {
     res.json(adminData());
   });
+
+  admin.post(
+    '/backup/restore',
+    wrap(async (req, res) => {
+      const backup = parseAdminBackup(req.body);
+      const previousCatalog = catalog.get();
+      await catalog.replace(backup.catalog);
+      try {
+        await store.update((data) => Object.assign(data, backup.data));
+      } catch (error) {
+        try {
+          await catalog.replace(previousCatalog);
+        } catch (rollbackError) {
+          console.error('Falló la reversión del catálogo tras una restauración incompleta.', rollbackError);
+          throw new Error('La restauración quedó incompleta; revisá el catálogo y los datos del panel.');
+        }
+        throw error;
+      }
+      res.json(adminData());
+    }),
+  );
 
   admin.post(
     '/categories',
@@ -128,6 +196,33 @@ export function createRouter(store: DataStore, catalog: CatalogRepository, auth:
     }),
   );
 
+  admin.put(
+    '/movements/:id',
+    wrap(async (req, res) => {
+      const id = String(req.params.id);
+      const productIds = new Set(catalog.get().products.map((product) => product.id));
+      const parsed = parseNewMovement(req.body, productIds);
+      if (!parsed) throw new HttpError(400, 'Movimiento inválido. Revisá los campos.');
+
+      await store.update((data) => {
+        const existing = data.movements.find((movement) => movement.id === id);
+        if (!existing) throw new HttpError(404, 'Movimiento no encontrado.');
+        if (existing.type === 'sale' && existing.orderId) {
+          throw new HttpError(409, 'Esta venta viene de un pedido y no se puede editar desde Movimientos.');
+        }
+        if (parsed.type === 'sale' || parsed.type === 'loss') {
+          const withoutCurrent = { ...data, movements: data.movements.filter((movement) => movement.id !== id) };
+          const stock = computeAccounting(withoutCurrent).positions.get(parsed.productId)?.stock ?? 0;
+          if (parsed.quantity > stock) throw new HttpError(409, `Stock insuficiente: hay ${stock} unidades.`);
+        }
+        data.movements = data.movements.map((movement) =>
+          movement.id === id ? { ...parsed, id, createdAt: movement.createdAt } as Movement : movement,
+        );
+      });
+      res.json(adminData());
+    }),
+  );
+
   admin.delete(
     '/movements/:id',
     wrap(async (req, res) => {
@@ -172,6 +267,8 @@ export function createRouter(store: DataStore, catalog: CatalogRepository, auth:
             data.settings.minStock[productId] = value;
           }
         }
+        if (body.store !== undefined) data.settings.store = parseStoreProfile(body.store, data.settings.store);
+        if (body.shipping !== undefined) data.settings.shipping = parseShippingSettings(body.shipping, data.settings.shipping);
       });
       res.json(adminData());
     }),

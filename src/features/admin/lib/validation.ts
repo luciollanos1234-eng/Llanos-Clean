@@ -1,4 +1,5 @@
 import type { NewMovement } from '../types';
+import { EXPENSE_CATEGORIES } from '../expenseCategories';
 
 /** Validación pura (sin DOM ni Node) usada por el servidor para aceptar movimientos. */
 const MAX_NOTE = 200;
@@ -39,7 +40,16 @@ export function parseNewMovement(raw: unknown, knownProductIds: ReadonlySet<stri
         ? { ...base, type: 'loss', productId, quantity: r.quantity }
         : null;
     case 'expense':
-      return isMoney(r.amount) && note ? { ...base, type: 'expense', amount: r.amount } : null;
+      return isMoney(r.amount) &&
+        note &&
+        EXPENSE_CATEGORIES.some((category) => category.id === r.expenseCategory)
+        ? {
+            ...base,
+            type: 'expense',
+            amount: r.amount,
+            expenseCategory: r.expenseCategory as (typeof EXPENSE_CATEGORIES)[number]['id'],
+          }
+        : null;
     case 'contribution':
       return isMoney(r.amount) ? { ...base, type: 'contribution', amount: r.amount } : null;
     default:

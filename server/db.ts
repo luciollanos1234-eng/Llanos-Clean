@@ -1,6 +1,7 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import type { ServerData } from '../src/features/admin/types';
+import { DEFAULT_SHIPPING_SETTINGS, DEFAULT_STORE_PROFILE } from '../src/defaults.js';
 import { todayISO } from '../src/lib/format.js';
 
 export interface DataStore {
@@ -12,7 +13,13 @@ export interface DataStore {
 export function emptyServerData(): ServerData {
   return {
     version: 1,
-    settings: { initialInvestment: 0, investmentDate: todayISO(), minStock: {} },
+    settings: {
+      initialInvestment: 0,
+      investmentDate: todayISO(),
+      minStock: {},
+      store: structuredClone(DEFAULT_STORE_PROFILE),
+      shipping: structuredClone(DEFAULT_SHIPPING_SETTINGS),
+    },
     movements: [],
     orders: [],
     nextOrderNumber: 1,
@@ -32,7 +39,10 @@ export function parseServerData(raw: unknown): ServerData {
   ) {
     throw new Error('El archivo de datos no tiene el formato esperado.');
   }
-  return data as ServerData;
+  const parsed = data as ServerData;
+  parsed.settings.store ??= structuredClone(DEFAULT_STORE_PROFILE);
+  parsed.settings.shipping ??= structuredClone(DEFAULT_SHIPPING_SETTINGS);
+  return parsed;
 }
 
 async function persist(file: string, data: ServerData): Promise<void> {

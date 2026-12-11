@@ -1,4 +1,6 @@
 import type { Category, Product } from '@/types';
+import type { ShippingSettings, StoreProfile } from '@/types';
+import type { DeliveryInfo } from '@/lib/shipping';
 
 export type MovementType = 'purchase' | 'sale' | 'loss' | 'expense' | 'contribution';
 
@@ -39,7 +41,19 @@ export interface LossMovement extends BaseMovement {
 export interface ExpenseMovement extends BaseMovement {
   type: 'expense';
   amount: number;
+  /** Categoría ausente en gastos históricos creados antes de esta función. */
+  expenseCategory?: ExpenseCategory;
 }
+
+export type ExpenseCategory =
+  | 'rent'
+  | 'utilities'
+  | 'shipping'
+  | 'advertising'
+  | 'supplies'
+  | 'taxes'
+  | 'maintenance'
+  | 'other';
 
 /** Aporte de capital posterior a la inversión inicial. */
 export interface ContributionMovement extends BaseMovement {
@@ -64,6 +78,8 @@ export interface AdminSettings {
   investmentDate: string;
   /** Stock mínimo por producto; al llegar a ese valor se muestra una alerta. */
   minStock: Record<string, number>;
+  store: StoreProfile;
+  shipping: ShippingSettings;
 }
 
 export interface AdminData {
@@ -99,6 +115,8 @@ export interface Order {
   customer: OrderCustomer;
   items: OrderItem[];
   total: number;
+  /** Los pedidos históricos no tienen datos de entrega. */
+  delivery?: DeliveryInfo;
   completedAt?: number;
 }
 

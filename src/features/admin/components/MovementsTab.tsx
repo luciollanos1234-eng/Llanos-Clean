@@ -4,7 +4,8 @@ import type { Product } from '@/types';
 import { MOVEMENT_LABELS, MOVEMENT_TYPES } from '../constants';
 import type { Accounting } from '../lib/accounting';
 import { movementAmount } from '../lib/export';
-import type { MovementType, NewMovement } from '../types';
+import type { Movement, MovementType, NewMovement } from '../types';
+import { EXPENSE_CATEGORIES, expenseCategory } from '../expenseCategories';
 import { cardClass, inputClass, secondaryButton, tdClass, thClass } from '../ui';
 import { MovementForm } from './MovementForm';
 
@@ -13,17 +14,28 @@ interface MovementsTabProps {
   accounting: Accounting;
   draft: { type: MovementType; productId: string; key: number };
   onAdd: (movement: NewMovement) => Promise<string | null>;
+  onUpdate: (id: string, movement: NewMovement) => Promise<string | null>;
   onDelete: (id: string) => Promise<string | null>;
 }
 
 const PAGE_SIZE = 100;
 
-export function MovementsTab({ products, accounting, draft, onAdd, onDelete }: MovementsTabProps) {
+export function MovementsTab({ products, accounting, draft, onAdd, onUpdate, onDelete }: MovementsTabProps) {
   const [filter, setFilter] = useState<MovementType | 'all'>('all');
   const [limit, setLimit] = useState(PAGE_SIZE);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [editing, setEditing] = useState<Movement | null>(null);
 
   const productById = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
+  const expenseTotals = useMemo(() => {
+    const totals = new Map(EXPENSE_CATEGORIES.map(({ id }) => [id, 0]));
+    for (const entry of accounting.ledger) {
+      if (entry.movement.type !== 'expense') continue;
+      const category = expenseCategory(entry.movement.expenseCategory).id;
+      totals.set(category, (totals.get(category) ?? 0) + entry.movement.amount);
+    }
+    return totals;
+  }, [accounting.ledger]);
 
   const history = useMemo(
     () =>
@@ -40,6 +52,35 @@ export function MovementsTab({ products, accounting, draft, onAdd, onDelete }: M
 
   return (
     <div className="flex flex-col gap-6">
+      {accounting.expenses > 0 && (
+        <section className={`${cardClass} flex flex-col gap-3`} aria-label="Gastos acumulados por categoría">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="font-display text-xl font-semibold">Gastos por categoría</h2>
+            <strong className="text-sm">{formatMoney(accounting.expenses)} en total</strong>
+          </div>
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-2">
+            {EXPENSE_CATEGORIES.filter(({ id }) => (expenseTotals.get(id) ?? 0) > 0).map((category) => (
+              <div key={category.id} className="flex items-center justify-between gap-2 rounded-xl bg-surface px-3 py-2">
+                <span><span aria-hidden="true" className="mr-2">{category.icon}</span>{category.label}</span>
+                <strong>{formatMoney(expenseTotals.get(category.id) ?? 0)}</strong>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+      {editing && (
+        <MovementForm
+          key={editing.id}
+          products={products}
+          positions={accounting.positions}
+          initialType={editing.type}
+          initialProductId={'productId' in editing ? editing.productId : ''}
+          initialMovement={editing}
+          onCancel={() => setEditing(null)}
+          onSaved={() => setEditing(null)}
+          onSubmit={(movement) => onUpdate(editing.id, movement)}
+        />
+      )}
       <MovementForm
         key={draft.key}
         products={products}
@@ -86,7 +127,12 @@ export function MovementsTab({ products, accounting, draft, onAdd, onDelete }: M
                   return (
                     <tr key={movement.id} className="border-b border-line last:border-0">
                       <td className={tdClass}>{movement.date}</td>
-                      <td className={tdClass}>{MOVEMENT_LABELS[movement.type]}</td>
+                      <td className={tdClass}>
+                        {movement.type === 'expense' && (
+                          <span aria-hidden="true" className="mr-1">{expenseCategory(movement.expenseCategory).icon}</span>
+                        )}
+                        {MOVEMENT_LABELS[movement.type]}
+                      </td>
                       <td className={tdClass}>
                         {product ? <span className="font-semibold">{product.name} · {product.model}</span> : null}
                         {movement.note && <div className="text-xs text-muted">{movement.note}</div>}
@@ -99,9 +145,10 @@ export function MovementsTab({ products, accounting, draft, onAdd, onDelete }: M
                         {movement.type === 'sale' && movement.orderId ? (
                           <span className="text-xs text-muted">Desde pedido</span>
                         ) : (
-                          <button type="button" onClick={() => handleDelete(movement.id)} className={`${secondaryButton} !px-3`}>
-                            Eliminar
-                          </button>
+                          <div className="flex gap-2">
+                            <button type="button" onClick={() => setEditing(movement)} className={`${secondaryButton} !px-3`}>Editar</button>
+                            <button type="button" onClick={() => handleDelete(movement.id)} className={`${secondaryButton} !px-3`}>Eliminar</button>
+                          </div>
                         )}
                       </td>
                     </tr>

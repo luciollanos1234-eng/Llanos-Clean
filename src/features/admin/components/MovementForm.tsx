@@ -4,7 +4,8 @@ import { finalPrice } from '@/lib/pricing';
 import type { Product } from '@/types';
 import { MOVEMENT_LABELS, MOVEMENT_TYPES } from '../constants';
 import type { StockPosition } from '../lib/accounting';
-import type { MovementType, NewMovement } from '../types';
+import type { Movement, MovementType, NewMovement } from '../types';
+import { EXPENSE_CATEGORIES } from '../expenseCategories';
 import { cardClass, inputClass, labelClass, primaryButton } from '../ui';
 
 interface MovementFormProps {
@@ -12,27 +13,46 @@ interface MovementFormProps {
   positions: Map<string, StockPosition>;
   initialType: MovementType;
   initialProductId: string;
+  initialMovement?: Movement;
+  onCancel?: () => void;
+  onSaved?: () => void;
   /** Devuelve un mensaje de error del servidor, o null si se guardó. */
   onSubmit: (movement: NewMovement) => Promise<string | null>;
 }
 
 const toNumber = (value: string): number => Number(value.replace(',', '.'));
 
-export function MovementForm({ products, positions, initialType, initialProductId, onSubmit }: MovementFormProps) {
+export function MovementForm({
+  products,
+  positions,
+  initialType,
+  initialProductId,
+  initialMovement,
+  onCancel,
+  onSaved,
+  onSubmit,
+}: MovementFormProps) {
   const defaultPrice = (productId: string): string => {
     const product = products.find((p) => p.id === productId);
     return product ? String(Math.round(finalPrice(product))) : '';
   };
 
   const firstProductId = initialProductId || products[0]?.id || '';
-  const [type, setType] = useState<MovementType>(initialType);
-  const [date, setDate] = useState(todayISO());
-  const [productId, setProductId] = useState(firstProductId);
-  const [quantity, setQuantity] = useState('1');
-  const [unitCost, setUnitCost] = useState('');
-  const [unitPrice, setUnitPrice] = useState(initialType === 'sale' ? defaultPrice(firstProductId) : '');
-  const [amount, setAmount] = useState('');
-  const [note, setNote] = useState('');
+  const [type, setType] = useState<MovementType>(initialMovement?.type ?? initialType);
+  const [date, setDate] = useState(initialMovement?.date ?? todayISO());
+  const [productId, setProductId] = useState(
+    initialMovement && 'productId' in initialMovement ? initialMovement.productId : firstProductId,
+  );
+  const [quantity, setQuantity] = useState(String(initialMovement && 'quantity' in initialMovement ? initialMovement.quantity : 1));
+  const [unitCost, setUnitCost] = useState(String(initialMovement?.type === 'purchase' ? initialMovement.unitCost : ''));
+  const [unitPrice, setUnitPrice] = useState(
+    String(initialMovement?.type === 'sale' ? initialMovement.unitPrice : initialType === 'sale' ? defaultPrice(firstProductId) : ''),
+  );
+  const [amount, setAmount] = useState(String(initialMovement && 'amount' in initialMovement ? initialMovement.amount : ''));
+  const [expenseCategory, setExpenseCategory] = useState<(typeof EXPENSE_CATEGORIES)[number]['id']>(
+    initialMovement?.type === 'expense' ? initialMovement.expenseCategory ?? 'other' : 'other',
+  );
+  const [note, setNote] = useState(initialMovement?.note ?? '');
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -65,7 +85,9 @@ export function MovementForm({ products, positions, initialType, initialProductI
     if (type === 'expense' || type === 'contribution') {
       const value = toNumber(amount);
       if (!(value > 0)) return 'Ingresá un importe mayor a 0.';
-      return { ...base, type, amount: value };
+      return type === 'expense'
+        ? { ...base, type, amount: value, expenseCategory }
+        : { ...base, type, amount: value };
     }
 
     const qty = toNumber(quantity);
@@ -108,6 +130,7 @@ export function MovementForm({ products, positions, initialType, initialProductI
 
     setError(null);
     setSaved(true);
+    onSaved?.();
     setQuantity('1');
     setUnitCost('');
     setAmount('');
@@ -116,7 +139,12 @@ export function MovementForm({ products, positions, initialType, initialProductI
 
   return (
     <form onSubmit={handleSubmit} className={`${cardClass} flex flex-col gap-4`}>
-      <h2 className="font-display text-xl font-semibold">Registrar movimiento manual</h2>
+      <div className="flex items-start justify-between gap-3">
+        <h2 className="font-display text-xl font-semibold">
+          {initialMovement ? 'Editar movimiento' : 'Registrar movimiento manual'}
+        </h2>
+        {onCancel && <button type="button" onClick={onCancel} className="text-sm font-semibold text-muted underline">Cancelar</button>}
+      </div>
       <p className="-mt-2 text-sm text-muted">
         Para compras de stock, ventas de mostrador, mermas y gastos. Las ventas de la tienda se concretan desde Pedidos.
       </p>
@@ -170,10 +198,27 @@ export function MovementForm({ products, positions, initialType, initialProductI
         )}
 
         {(type === 'expense' || type === 'contribution') && (
-          <div className="flex flex-col gap-1">
-            <label htmlFor="mv-amount" className={labelClass}>Importe ($)</label>
-            <input id="mv-amount" type="number" min={0} step="any" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} className={inputClass} />
-          </div>
+          <>
+            <div className="flex flex-col gap-1">
+              <label htmlFor="mv-amount" className={labelClass}>Importe ($)</label>
+              <input id="mv-amount" type="number" min={0} step="any" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} className={inputClass} />
+            </div>
+            {type === 'expense' && (
+              <div className="flex flex-col gap-1">
+                <label htmlFor="mv-expense-category" className={labelClass}>Categoría del gasto</label>
+                <select
+                  id="mv-expense-category"
+                  value={expenseCategory}
+                  onChange={(e) => setExpenseCategory(e.target.value as typeof expenseCategory)}
+                  className={inputClass}
+                >
+                  {EXPENSE_CATEGORIES.map((category) => (
+                    <option key={category.id} value={category.id}>{category.icon} {category.label}</option>
+                  ))}
+                </select>
+              </div>
+            )}
+          </>
         )}
 
         <div className="flex flex-col gap-1 sm:col-span-2">

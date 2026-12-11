@@ -2,14 +2,15 @@ import { CartSection } from '@/components/CartSection';
 import { Footer } from '@/components/Footer';
 import { ScrollToTopButton } from '@/components/ScrollToTopButton';
 import { TopBar } from '@/components/TopBar';
-import { STORE } from '@/config';
 import { BrandLogo } from '@/components/BrandLogo';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { useCart } from '@/hooks/useCart';
 import { useProducts } from '@/hooks/useProducts';
 import { Link } from 'react-router-dom';
+import { useStoreSettings } from '@/hooks/StoreSettingsProvider';
 
 export default function CartPage() {
+  const { store } = useStoreSettings();
   const productsData = useProducts();
   const cart = useCart(productsData.products);
 
@@ -19,7 +20,7 @@ export default function CartPage() {
       <header className="border-b border-line bg-white dark:bg-slate-900">
         <div className="mx-auto flex max-w-[1280px] flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-4">
           <Link to="/" className="flex min-w-0 items-center gap-3">
-            <BrandLogo alt={`${STORE.name} - ${STORE.tagline}`} className="h-12 w-auto max-w-full object-contain" />
+            <BrandLogo alt={`${store.name} - ${store.tagline}`} className="h-12 w-auto max-w-full object-contain" srcOverride={store.logoUrl} />
           </Link>
           <div className="flex w-full items-center gap-2 sm:w-auto">
             <ThemeToggle compact />

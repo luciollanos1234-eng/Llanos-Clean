@@ -4,11 +4,14 @@ import { isIsoDate } from '../src/features/admin/lib/validation.js';
 import type { Product } from '../src/types';
 import type { Movement, Order, OrderCustomer, OrderStatus, ServerData } from '../src/features/admin/types';
 import { finalPrice } from '../src/lib/pricing.js';
+import type { DeliveryInfo, DeliveryMethod } from '../src/lib/shipping.js';
 import { HttpError } from './errors.js';
 
 export interface OrderInput {
   customer: OrderCustomer;
   items: { productId: string; quantity: number }[];
+  method: DeliveryMethod;
+  delivery?: DeliveryInfo;
 }
 
 export const ORDER_STATUSES: readonly OrderStatus[] = ['pending', 'completed', 'cancelled'];
@@ -31,10 +34,19 @@ export function parseOrderInput(raw: unknown, products: Product[]): OrderInput {
     string,
     unknown
   >;
+  const rawDelivery = (typeof body.delivery === 'object' && body.delivery !== null ? body.delivery : {}) as Record<
+    string,
+    unknown
+  >;
+  if (rawDelivery.method !== undefined && rawDelivery.method !== 'pickup' && rawDelivery.method !== 'shipping') {
+    throw new HttpError(400, 'Forma de entrega inválida.');
+  }
+  const method: DeliveryMethod = rawDelivery.method === 'pickup' ? 'pickup' : 'shipping';
+  const needsAddress = method === 'shipping';
   const customer: OrderCustomer = {
     name: readText(rawCustomer.name, 'nombre', 100, true),
-    address: readText(rawCustomer.address, 'dirección', 200, true),
-    city: readText(rawCustomer.city, 'localidad', 100, true),
+    address: readText(rawCustomer.address, 'dirección', 200, needsAddress),
+    city: readText(rawCustomer.city, 'localidad', 100, needsAddress),
     notes: readText(rawCustomer.notes, 'notas', 500, false),
   };
 
@@ -60,6 +72,7 @@ export function parseOrderInput(raw: unknown, products: Product[]): OrderInput {
 
   return {
     customer,
+    method,
     items: [...quantities].map(([productId, quantity]) => ({ productId, quantity })),
   };
 }
@@ -87,6 +100,7 @@ export function createOrder(data: ServerData, input: OrderInput, products: Produ
     customer: input.customer,
     items,
     total: items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0),
+    delivery: input.delivery ?? { method: input.method, km: null, fee: null },
   };
 
   data.nextOrderNumber += 1;
