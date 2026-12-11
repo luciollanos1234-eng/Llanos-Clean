@@ -1,7 +1,6 @@
 import { Footer } from '@/components/Footer';
 import { ScrollToTopButton } from '@/components/ScrollToTopButton';
 import { TopBar } from '@/components/TopBar';
-import { STORE } from '@/config';
 import { BrandLogo } from '@/components/BrandLogo';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { useCart } from '@/hooks/useCart';
@@ -11,8 +10,10 @@ import { formatMoney } from '@/lib/format';
 import { finalPrice } from '@/lib/pricing';
 import { Link, useParams } from 'react-router-dom';
 import Swal from 'sweetalert2';
+import { useStoreSettings } from '@/hooks/StoreSettingsProvider';
 
 export default function ProductDetailPage() {
+  const { store } = useStoreSettings();
   const { productId } = useParams();
   const productsData = useProducts();
   const cart = useCart(productsData.products);
@@ -48,8 +49,9 @@ export default function ProductDetailPage() {
           <div className="flex items-center justify-between gap-2 sm:flex-1">
             <Link to="/" className="flex min-w-0 items-center gap-2 sm:gap-3">
               <BrandLogo
-                alt={`${STORE.name} - ${STORE.tagline}`}
+                alt={`${store.name} - ${store.tagline}`}
                 className="h-10 w-auto max-w-[calc(100vw-188px)] object-contain sm:h-12 sm:max-w-[240px]"
+                srcOverride={store.logoUrl}
               />
             </Link>
             <ThemeToggle />

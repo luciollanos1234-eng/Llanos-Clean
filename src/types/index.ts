@@ -36,6 +36,26 @@ export interface ProductCatalog {
   products: Product[];
 }
 
+export interface StoreProfile {
+  name: string;
+  tagline: string;
+  whatsappNumber: string;
+  whatsappDisplay: string;
+  email: string;
+  hours: string;
+  address: string;
+  paymentMethods: string;
+  heroTitle: string;
+  heroSubtitle: string;
+  logoUrl: string;
+}
+
+export interface ShippingSettings {
+  tiers: { upToKm: number; price: number }[];
+  freeShippingFrom: number | null;
+  maxShippingKm: number;
+}
+
 export type SortKey = 'featured' | 'price-asc' | 'price-desc' | 'name';
 
 export interface CartItem {

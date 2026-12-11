@@ -211,6 +211,7 @@ export function AdminDashboard() {
               accounting={accounting}
               draft={draft}
               onAdd={admin.addMovement}
+              onUpdate={admin.updateMovement}
               onDelete={admin.deleteMovement}
             />
           )}
@@ -220,6 +221,8 @@ export function AdminDashboard() {
               products={data.products}
               accounting={accounting}
               onSetInvestment={(amount, date) => admin.updateSettings({ initialInvestment: amount, investmentDate: date })}
+              onUpdateSettings={admin.updateSettings}
+              onRestoreBackup={admin.restoreBackup}
             />
           )}
         </main>

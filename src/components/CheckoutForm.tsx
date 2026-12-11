@@ -1,8 +1,10 @@
 import { useState } from 'react';
-import { STORE } from '@/config';
-import { submitOrder } from '@/lib/ordersApi';
+import { formatMoney } from '@/lib/format';
+import { fetchShippingQuote, submitOrder, type ShippingQuote } from '@/lib/ordersApi';
+import { feeText, shippingFee, type DeliveryInfo, type DeliveryMethod } from '@/lib/shipping';
 import { buildOrderMessage, buildWhatsAppUrl } from '@/lib/whatsapp';
 import type { CartLine, CustomerData } from '@/types';
+import { useStoreSettings } from '@/hooks/StoreSettingsProvider';
 
 interface CheckoutFormProps {
   lines: CartLine[];
@@ -18,22 +20,49 @@ const fieldClass =
   'rounded-[10px] border border-field bg-white px-3.5 text-[15px] text-ink dark:bg-slate-900';
 
 export function CheckoutForm({ lines, totalUnits, total, onOrderSent }: CheckoutFormProps) {
+  const { store, shipping: shippingSettings } = useStoreSettings();
   const [customer, setCustomer] = useState<CustomerData>(EMPTY_CUSTOMER);
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [method, setMethod] = useState<DeliveryMethod>('shipping');
+  const [quote, setQuote] = useState<ShippingQuote | null>(null);
+  const [quoting, setQuoting] = useState(false);
 
-  const update = (field: keyof CustomerData) => (value: string) =>
+  const update = (field: keyof CustomerData) => (value: string) => {
     setCustomer((prev) => ({ ...prev, [field]: value }));
+    if (field === 'address' || field === 'city') setQuote(null);
+  };
+
+  const shipping = method === 'shipping';
+  const quoteKm = quote?.status === 'ok' ? (quote.km ?? null) : null;
+  const delivery: DeliveryInfo = shipping
+    ? {
+        method,
+        km: quoteKm,
+        fee: shippingFee(quoteKm, total, shippingSettings),
+        resolvedAddress: quote?.status === 'ok' ? quote.label : undefined,
+      }
+    : { method, km: null, fee: 0 };
+
+  const calculate = async () => {
+    if (!customer.address.trim() || !customer.city.trim()) {
+      setTried(true);
+      return;
+    }
+    setQuoting(true);
+    setQuote(await fetchShippingQuote(customer.address.trim(), customer.city.trim()));
+    setQuoting(false);
+  };
 
   const missing: string[] = [];
   if (lines.length === 0) missing.push('agregá al menos un producto');
   if (!firstName.trim()) missing.push('tu nombre');
   if (!lastName.trim()) missing.push('tu apellido');
-  if (!customer.address.trim()) missing.push('la dirección de envío');
-  if (!customer.city.trim()) missing.push('la localidad');
+  if (shipping && !customer.address.trim()) missing.push('la dirección de envío');
+  if (shipping && !customer.city.trim()) missing.push('la localidad');
   const ready = missing.length === 0;
 
   const handleSend = async () => {
@@ -53,9 +82,19 @@ export function CheckoutForm({ lines, totalUnits, total, onOrderSent }: Checkout
       ...customer,
       name: `${firstName.trim()} ${lastName.trim()}`.trim(),
     };
-    const orderNumber = await submitOrder(checkoutCustomer, lines);
-    const message = buildOrderMessage({ customer: checkoutCustomer, lines, totalUnits, total, orderNumber });
-    const url = buildWhatsAppUrl(STORE.whatsappNumber, message);
+    const submitted = await submitOrder(checkoutCustomer, lines, method);
+    const orderNumber = submitted.number;
+    const finalDelivery = submitted.delivery ?? delivery;
+    const message = buildOrderMessage({
+      customer: checkoutCustomer,
+      lines,
+      totalUnits,
+      total,
+      orderNumber,
+      delivery: finalDelivery,
+      store,
+    });
+    const url = buildWhatsAppUrl(store.whatsappNumber, message);
 
     if (popup) popup.location.href = url;
     else window.location.assign(url);
@@ -74,11 +113,11 @@ export function CheckoutForm({ lines, totalUnits, total, onOrderSent }: Checkout
     hint = notice;
   } else if (!ready) {
     hint = `${tried ? 'Falta completar' : 'Para enviar el pedido'}: ${missing.join(', ')}.`;
-  } else if (!STORE.whatsappNumber) {
+  } else if (!store.whatsappNumber) {
     hint =
       'Al tocar el botón se registra el pedido y se abre WhatsApp. Configurá el número de la tienda en VITE_WHATSAPP_NUMBER (.env).';
   } else {
-    hint = 'Se registra tu pedido y se abre WhatsApp con el detalle, la dirección y el total a cobrar.';
+    hint = 'Se registra tu pedido y se abre WhatsApp con el detalle, la entrega y el total a cobrar.';
   }
 
   return (
@@ -86,7 +125,40 @@ export function CheckoutForm({ lines, totalUnits, total, onOrderSent }: Checkout
       onSubmit={(event) => event.preventDefault()}
       className="flex min-w-0 flex-[1_1_320px] flex-col gap-3 rounded-[14px] bg-surface p-5"
     >
-      <h3 className="font-display text-xl font-semibold">Datos de envío</h3>
+      <h3 className="font-display text-xl font-semibold">Entrega</h3>
+
+      <fieldset className="grid grid-cols-2 gap-2">
+        <legend className="sr-only">Forma de entrega</legend>
+        {(
+          [
+            ['shipping', 'Envío a domicilio'],
+            ['pickup', 'Retiro en el local'],
+          ] as const
+        ).map(([value, label]) => (
+          <label
+            key={value}
+            className={`flex min-h-11 cursor-pointer items-center justify-center rounded-[10px] border px-3 text-center text-sm font-semibold ${
+              method === value ? 'border-brand bg-brand-soft text-brand-dark dark:text-teal-200' : 'border-field'
+            }`}
+          >
+            <input
+              type="radio"
+              name="delivery-method"
+              value={value}
+              checked={method === value}
+              onChange={() => setMethod(value)}
+              className="sr-only"
+            />
+            {label}
+          </label>
+        ))}
+      </fieldset>
+
+      {!shipping && (
+        <p className="rounded-[10px] bg-white p-3 text-sm dark:bg-slate-900">
+          Retirás en <strong>{store.address}</strong>. {store.hours}.
+        </p>
+      )}
 
       <label htmlFor="customer-first-name" className="text-sm font-semibold">
         Nombre
@@ -100,6 +172,21 @@ export function CheckoutForm({ lines, totalUnits, total, onOrderSent }: Checkout
         className={`h-12 ${fieldClass}`}
       />
 
+      <dl className="flex flex-col gap-1 text-sm">
+        <div className="flex justify-between">
+          <dt>Productos</dt>
+          <dd>{formatMoney(total)}</dd>
+        </div>
+        <div className="flex justify-between">
+          <dt>{shipping ? 'Envío' : 'Retiro'}</dt>
+          <dd>{shipping ? feeText(delivery).replace('Envío: ', '') : 'Sin costo'}</dd>
+        </div>
+        <div className="flex justify-between font-display text-lg font-bold">
+          <dt>Total</dt>
+          <dd>{delivery.fee === null ? `${formatMoney(total)} + envío` : formatMoney(total + delivery.fee)}</dd>
+        </div>
+      </dl>
+
       <label htmlFor="customer-last-name" className="text-sm font-semibold">
         Apellido
       </label>
@@ -112,29 +199,56 @@ export function CheckoutForm({ lines, totalUnits, total, onOrderSent }: Checkout
         className={`h-12 ${fieldClass}`}
       />
 
-      <label htmlFor="customer-address" className="text-sm font-semibold">
-        Dirección de envío (calle, número, piso)
-      </label>
-      <input
-        id="customer-address"
-        type="text"
-        autoComplete="street-address"
-        value={customer.address}
-        onChange={(event) => update('address')(event.target.value)}
-        className={`h-12 ${fieldClass}`}
-      />
+      {shipping && (
+        <>
+          <label htmlFor="customer-address" className="text-sm font-semibold">
+            Dirección de envío (calle, número, piso)
+          </label>
+          <input
+            id="customer-address"
+            type="text"
+            autoComplete="street-address"
+            value={customer.address}
+            onChange={(event) => update('address')(event.target.value)}
+            className={`h-12 ${fieldClass}`}
+          />
 
-      <label htmlFor="customer-city" className="text-sm font-semibold">
-        Localidad
-      </label>
-      <input
-        id="customer-city"
-        type="text"
-        autoComplete="address-level2"
-        value={customer.city}
-        onChange={(event) => update('city')(event.target.value)}
-        className={`h-12 ${fieldClass}`}
-      />
+          <label htmlFor="customer-city" className="text-sm font-semibold">
+            Localidad
+          </label>
+          <input
+            id="customer-city"
+            type="text"
+            autoComplete="address-level2"
+            value={customer.city}
+            onChange={(event) => update('city')(event.target.value)}
+            className={`h-12 ${fieldClass}`}
+          />
+
+          <button
+            type="button"
+            onClick={calculate}
+            disabled={quoting}
+            className="min-h-11 rounded-[10px] border border-brand px-3 text-sm font-semibold text-brand-dark hover:bg-brand-soft dark:text-teal-200"
+          >
+            {quoting ? 'Calculando…' : 'Calcular envío'}
+          </button>
+          {quote && (
+            <p role="status" className="rounded-[10px] bg-white p-3 text-sm dark:bg-slate-900">
+              {quote.status === 'ok' && (
+                <>
+                  Ubicación detectada: <strong>{quote.label}</strong>. Distancia: <strong>{quote.km} km</strong>.{' '}
+                  {feeText(delivery)}.
+                </>
+              )}
+              {quote.status === 'not_found' && 'No encontramos esa dirección. Revisá calle, número y localidad.'}
+              {quote.status === 'out_of_range' &&
+                `Queda a ${quote.km} km: fuera de nuestra zona de reparto. Consultanos por WhatsApp.`}
+              {quote.status === 'unavailable' && 'No pudimos calcular la distancia ahora. El envío se coordina por WhatsApp.'}
+            </p>
+          )}
+        </>
+      )}
 
       <label htmlFor="customer-notes" className="text-sm font-semibold">
         Notas (opcional)

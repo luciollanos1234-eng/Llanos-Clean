@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { feeText } from '@/lib/shipping';
 import { formatMoney, todayISO } from '@/lib/format';
 import type { Product } from '@/types';
 import type { Order, OrderStatus } from '../types';
@@ -60,7 +61,13 @@ function OrderCard({ order, productById, onSetStatus }: OrderCardProps) {
           </h3>
           <span className="text-sm text-muted">{new Date(order.createdAt).toLocaleString('es-AR')}</span>
           <span className="text-sm text-strong">
-            {order.customer.address}, {order.customer.city}
+            {order.delivery?.method === 'pickup'
+              ? 'Retira en el local'
+              : `${order.customer.address}, ${order.customer.city}`}
+          </span>
+          <span className="text-sm text-muted">
+            {feeText(order.delivery)}
+            {order.delivery?.method === 'shipping' && order.delivery.km != null && ` · ${order.delivery.km} km`}
           </span>
           {order.customer.notes && <span className="text-sm text-muted">Notas: {order.customer.notes}</span>}
         </div>
@@ -88,7 +95,7 @@ function OrderCard({ order, productById, onSetStatus }: OrderCardProps) {
       </ul>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <span className="font-display text-xl font-bold">Total: {formatMoney(order.total)}</span>
+        <span className="font-display text-xl font-bold">Total productos: {formatMoney(order.total)}</span>
 
         <div className="flex flex-wrap items-end gap-3">
           {order.status === 'pending' && (

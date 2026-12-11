@@ -8,10 +8,10 @@ import { ThemeToggle } from '@/components/ThemeToggle';
 import { TipCard } from '@/components/TipCard';
 import { TipVideoDialog } from '@/components/TipVideoDialog';
 import { TopBar } from '@/components/TopBar';
-import { STORE } from '@/config';
 import { SAFETY_RULES, TIPS, type Tip } from '@/data/tips';
 import { useCart } from '@/hooks/useCart';
 import { useProducts } from '@/hooks/useProducts';
+import { useStoreSettings } from '@/hooks/StoreSettingsProvider';
 import { CATEGORY_COLOR_STYLES } from '@/lib/categoryStyles';
 import type { Product } from '@/types';
 
@@ -38,6 +38,7 @@ const navClass = ({ isActive }: { isActive: boolean }) =>
   }`;
 
 export default function TipsPage() {
+  const { store } = useStoreSettings();
   const productsData = useProducts();
   const products = productsData.products;
   const cart = useCart(products);
@@ -51,7 +52,7 @@ export default function TipsPage() {
   const others = showFeatured ? visible.filter((tip) => tip !== featured) : visible;
   const featuredProduct = featured ? findProduct(products, featured.relatedProduct) : undefined;
 
-  const whatsappNumber = STORE.whatsappNumber || STORE.whatsappDisplay.replace(/\D/g, '');
+  const whatsappNumber = store.whatsappNumber || store.whatsappDisplay.replace(/\D/g, '');
   const consultHref = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(
     'Hola, tengo una consulta sobre cómo usar un producto.',
   )}`;
@@ -65,8 +66,9 @@ export default function TipsPage() {
           <div className="flex items-center justify-between gap-2">
             <Link to="/" className="flex min-w-0 items-center">
               <BrandLogo
-                alt={`${STORE.name} - ${STORE.tagline}`}
+                alt={`${store.name} - ${store.tagline}`}
                 className="h-10 w-auto max-w-[calc(100vw-188px)] object-contain sm:h-12 sm:max-w-[240px]"
+                srcOverride={store.logoUrl}
               />
             </Link>
             <ThemeToggle />
