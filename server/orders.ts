@@ -46,7 +46,7 @@ export function parseOrderInput(raw: unknown, products: Product[]): OrderInput {
   const customer: OrderCustomer = {
     name: readText(rawCustomer.name, 'nombre', 100, true),
     address: readText(rawCustomer.address, 'dirección', 200, needsAddress),
-    city: readText(rawCustomer.city, 'localidad', 100, needsAddress),
+    city: readText(rawCustomer.city, 'localidad', 100, false),
     notes: readText(rawCustomer.notes, 'notas', 500, false),
   };
 

@@ -2,7 +2,7 @@ import type { CartLine, CustomerData } from '@/types';
 import type { DeliveryInfo, DeliveryMethod } from './shipping';
 
 export interface ShippingQuote {
-  status: 'ok' | 'not_found' | 'out_of_range' | 'unavailable';
+  status: 'ok' | 'not_found' | 'unavailable';
   km?: number;
   label?: string;
 }
