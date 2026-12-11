@@ -41,4 +41,4 @@ En el checkout el cliente puede elegir envío a domicilio o retiro en el local. 
 
 No pegues la clave en el repositorio ni uses un nombre `VITE_` para esa variable. Si no está configurada o el servicio no responde, los pedidos siguen funcionando y el envío queda a coordinar.
 
-Las tarifas todavía se definen en `src/lib/shipping.ts`: `SHIPPING_TIERS`, `FREE_SHIPPING_FROM` y `MAX_SHIPPING_KM`. Para editar precios, textos del local, horarios y datos de contacto sin tocar código, habría que sumar esos campos a Configuración del panel.
+Las tarifas, distancia máxima y monto mínimo para envío gratis se editan desde **Administración > Configuración**. Por defecto, no se cobra por debajo de 2 km y desde esa distancia el envío cuesta $1.000 por kilómetro total (2 km = $2.000). El checkout y el servidor calculan el mismo importe.
