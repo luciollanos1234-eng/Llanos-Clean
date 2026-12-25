@@ -1,9 +1,10 @@
 import { useRef, useState } from 'react';
 import { formatMoney } from '@/lib/format';
 import { fetchShippingQuote, submitOrder, type ShippingQuote } from '@/lib/ordersApi';
-import { feeText, shippingFee, type DeliveryInfo, type DeliveryMethod } from '@/lib/shipping';
+import { feeText, shippingFee, type DeliveryInfo, type DeliveryMethod, type GeoPoint } from '@/lib/shipping';
 import { buildOrderMessage, buildWhatsAppUrl } from '@/lib/whatsapp';
 import type { CartLine, CustomerData } from '@/types';
+import { LocationPicker } from './LocationPicker';
 import { RouteSheetView } from './RouteSheetView';
 import { useStoreSettings } from '@/hooks/StoreSettingsProvider';
 
@@ -21,7 +22,7 @@ const fieldClass =
   'rounded-[10px] border border-field bg-white px-3.5 text-[15px] text-ink dark:bg-slate-900';
 
 export function CheckoutForm({ lines, totalUnits, total, onOrderSent }: CheckoutFormProps) {
-  const { store, shipping: shippingSettings } = useStoreSettings();
+  const { store, shipping: shippingSettings, origin } = useStoreSettings();
   const [customer, setCustomer] = useState<CustomerData>(EMPTY_CUSTOMER);
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
@@ -31,12 +32,14 @@ export function CheckoutForm({ lines, totalUnits, total, onOrderSent }: Checkout
   const [method, setMethod] = useState<DeliveryMethod>('shipping');
   const [quote, setQuote] = useState<ShippingQuote | null>(null);
   const [quoting, setQuoting] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
   /** Número del último cálculo pedido: descarta respuestas viejas si la dirección cambió. */
   const quoteRequest = useRef(0);
 
   const update = (field: keyof CustomerData) => (value: string) => {
     setCustomer((prev) => ({ ...prev, [field]: value }));
-    if (field === 'address' || field === 'city') {
+    // Si el cliente marcó el punto en el mapa, retocar el texto no cambia la distancia.
+    if ((field === 'address' || field === 'city') && !quote?.pinned) {
       quoteRequest.current += 1;
       setQuote(null);
       setQuoting(false);
@@ -55,17 +58,21 @@ export function CheckoutForm({ lines, totalUnits, total, onOrderSent }: Checkout
       }
     : { method, km: null, fee: 0 };
 
-  const calculate = async () => {
-    if (!customer.address.trim()) {
+  const calculate = async (point?: GeoPoint) => {
+    if (!point && !customer.address.trim()) {
       setTried(true);
       return;
     }
     const request = (quoteRequest.current += 1);
     setQuoting(true);
-    const result = await fetchShippingQuote(customer.address.trim(), customer.city.trim());
+    const result = await fetchShippingQuote(
+      point ? { point } : { address: customer.address.trim(), city: customer.city.trim() },
+    );
     if (request !== quoteRequest.current) return;
     setQuote(result);
     setQuoting(false);
+    // Si no se encontró, el mapa se abre solo para que pueda marcar su casa.
+    setPickerOpen(result.status === 'not_found');
   };
 
   const missing: string[] = [];
@@ -96,7 +103,9 @@ export function CheckoutForm({ lines, totalUnits, total, onOrderSent }: Checkout
       checkoutCustomer,
       lines,
       method,
-      shipping && quote?.status === 'ok' ? quote.token : undefined,
+      shipping && quote?.status === 'ok'
+        ? { token: quote.token, point: quote.pinned ? quote.point : undefined }
+        : undefined,
     );
     const orderNumber = submitted.number;
     // Se usa lo que confirmó el servidor (km y precio recalculados allá).
@@ -228,23 +237,43 @@ export function CheckoutForm({ lines, totalUnits, total, onOrderSent }: Checkout
 
           <button
             type="button"
-            onClick={calculate}
+            onClick={() => void calculate()}
             disabled={quoting}
             className="min-h-11 rounded-[10px] border border-brand px-3 text-sm font-semibold text-brand-dark hover:bg-brand-soft dark:text-teal-200"
           >
             {quoting ? 'Calculando…' : 'Calcular envío'}
           </button>
+          {!pickerOpen && (
+            <button
+              type="button"
+              onClick={() => setPickerOpen(true)}
+              className="min-h-11 rounded-[10px] border border-field px-3 text-sm font-semibold hover:bg-brand-soft"
+            >
+              {quote?.status === 'ok' ? 'Corregir la ubicación en el mapa' : 'Marcar mi casa en el mapa'}
+            </button>
+          )}
           {quote && (
             <p role="status" className="rounded-[10px] bg-white p-3 text-sm dark:bg-slate-900">
               {quote.status === 'ok' && (
                 <>
                   Ubicación detectada: <strong>{quote.label}</strong>. Distancia: <strong>{quote.km} km</strong>.{' '}
                   {feeText(delivery)}.
+                  {quote.approximate &&
+                    ' Encontramos la calle pero no la altura exacta: corregí la ubicación en el mapa para un precio justo.'}
                 </>
               )}
-              {quote.status === 'not_found' && 'No encontramos esa dirección. Revisá calle, número y localidad.'}
+              {quote.status === 'not_found' && 'No encontramos esa dirección. Marcá tu casa en el mapa y calculamos el envío.'}
               {quote.status === 'unavailable' && 'No pudimos calcular la distancia ahora. El envío se coordina por WhatsApp.'}
             </p>
+          )}
+          {pickerOpen && (
+            <LocationPicker
+              origin={origin}
+              initial={quote?.point ?? null}
+              busy={quoting}
+              onConfirm={(point) => void calculate(point)}
+              onClose={() => setPickerOpen(false)}
+            />
           )}
         </>
       )}
@@ -264,11 +293,17 @@ export function CheckoutForm({ lines, totalUnits, total, onOrderSent }: Checkout
         <RouteSheetView
           route={quote.route}
           km={quote.km}
-          storeName={store.name}
+          title={`Hoja de ruta · ${store.name}`}
           originLabel={`${store.name} · ${store.address}`}
-          destinationLabel={quote.label ?? customer.address}
-          feeLabel={feeText(delivery)}
-          productsTotal={total}
+          destinationLabel={
+            quote.pinned
+              ? [customer.address.trim(), 'ubicación marcada en el mapa'].filter(Boolean).join(' · ')
+              : (quote.label ?? customer.address)
+          }
+          printDetails={[
+            ['Entrega', feeText(delivery)],
+            ['Productos', formatMoney(total)],
+          ]}
         />
       )}
 

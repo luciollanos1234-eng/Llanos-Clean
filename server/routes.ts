@@ -11,7 +11,7 @@ import { HttpError } from './errors.js';
 import { changeOrderStatus, createOrder, ORDER_STATUSES, parseOrderInput } from './orders.js';
 import { notifyNewOrder } from './notify.js';
 import { shippingFee, type DeliveryInfo } from '../src/lib/shipping.js';
-import { quoteKey, quoteShipping } from './shipping.js';
+import { configuredOrigin, pointKey, quoteKey, quotePoint, quoteShipping, readPoint, type QuoteResult } from './shipping.js';
 import { parseShippingSettings, parseStoreProfile } from './settings.js';
 import { parseAdminBackup } from './backup.js';
 
@@ -24,10 +24,30 @@ const wrap =
       .catch(next);
   };
 
+type QuotedDelivery = Omit<DeliveryInfo, 'method' | 'fee'>;
+
+/** Lo que se guarda en el pedido a partir de un cálculo de envío. */
+function quotedDelivery(quote: QuoteResult): QuotedDelivery | null {
+  if (quote.status !== 'ok') return null;
+  return {
+    km: quote.km,
+    resolvedAddress: quote.label.slice(0, 300),
+    routeUrl: quote.route.routeUrl,
+    point: quote.point,
+    ...(quote.pinned ? { pinned: true } : {}),
+    ...(quote.approximate ? { approximate: true } : {}),
+  };
+}
+
 export function createRouter(store: DataStore, catalog: CatalogRepository, auth: Auth): Router {
   const router = Router();
   const orderLimiter = createLimiter(15, 60 * 60_000);
   const quoteLimiter = createLimiter(30, 60 * 60_000);
+  /** Firma el resultado: al enviar el pedido el servidor lo reutiliza sin volver a consultar el mapa. */
+  const signQuote = (quote: QuoteResult, key: string) => {
+    const delivery = quotedDelivery(quote);
+    return delivery ? { ...quote, token: auth.signData({ k: key, d: delivery }, 60 * 60_000) } : quote;
+  };
   const adminData = () => ({ ...store.get(), ...catalog.get() });
 
   router.get('/health', (_req, res) => {
@@ -41,7 +61,7 @@ export function createRouter(store: DataStore, catalog: CatalogRepository, auth:
   router.get('/store-settings', (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     const settings = store.get().settings;
-    res.json({ store: settings.store, shipping: settings.shipping });
+    res.json({ store: settings.store, shipping: settings.shipping, origin: configuredOrigin() });
   });
 
   router.post(
@@ -49,7 +69,14 @@ export function createRouter(store: DataStore, catalog: CatalogRepository, auth:
     wrap(async (req, res) => {
       const ip = clientIp(req);
       if (quoteLimiter.tooMany(ip)) throw new HttpError(429, 'Demasiados cálculos. Probá de nuevo más tarde.');
-      const { address, city } = (req.body ?? {}) as Record<string, unknown>;
+      const { address, city, point: rawPoint } = (req.body ?? {}) as Record<string, unknown>;
+      if (rawPoint !== undefined) {
+        const point = readPoint(rawPoint);
+        if (!point) throw new HttpError(400, 'La ubicación marcada no es válida.');
+        quoteLimiter.record(ip);
+        res.json(signQuote(await quotePoint(point), pointKey(point)));
+        return;
+      }
       if (typeof address !== 'string' || (city !== undefined && typeof city !== 'string') || !address.trim()) {
         throw new HttpError(400, 'Completá la dirección.');
       }
@@ -57,16 +84,7 @@ export function createRouter(store: DataStore, catalog: CatalogRepository, auth:
       if (address.length > 200 || cityText.length > 100) throw new HttpError(400, 'Dirección demasiado larga.');
       quoteLimiter.record(ip);
       const quote = await quoteShipping(address.trim(), cityText);
-      if (quote.status !== 'ok') {
-        res.json(quote);
-        return;
-      }
-      // Firma el resultado: al enviar el pedido el servidor lo reutiliza sin volver a consultar el mapa.
-      const token = auth.signData(
-        { k: quoteKey(address.trim(), cityText), km: quote.km, label: quote.label, url: quote.route.routeUrl },
-        60 * 60_000,
-      );
-      res.json({ ...quote, token });
+      res.json(signQuote(quote, quoteKey(address.trim(), cityText)));
     }),
   );
 
@@ -80,27 +98,17 @@ export function createRouter(store: DataStore, catalog: CatalogRepository, auth:
       orderLimiter.record(ip);
       if (input.method === 'shipping') {
         const shippingSettings = store.get().settings.shipping;
+        const { point, customer } = input;
         const signed = auth.readSignedData(input.quoteToken);
-        if (signed && signed.k === quoteKey(input.customer.address, input.customer.city) && typeof signed.km === 'number') {
-          // Cálculo del checkout firmado por este servidor y todavía vigente: no hace falta repetirlo.
-          input.delivery = {
-            method: 'shipping',
-            km: signed.km,
-            fee: shippingFee(signed.km, shippingSettings),
-            ...(typeof signed.label === 'string' ? { resolvedAddress: signed.label } : {}),
-            ...(typeof signed.url === 'string' ? { routeUrl: signed.url } : {}),
-          };
-        } else {
-          const quote = await quoteShipping(input.customer.address, input.customer.city);
-          const km = quote.status === 'ok' ? quote.km : null;
-          const delivery: DeliveryInfo = {
-            method: 'shipping',
-            km,
-            fee: shippingFee(km, shippingSettings),
-            ...(quote.status === 'ok' ? { resolvedAddress: quote.label, routeUrl: quote.route.routeUrl } : {}),
-          };
-          input.delivery = delivery;
-        }
+        const key = point ? pointKey(point) : quoteKey(customer.address, customer.city);
+        // Un cálculo firmado por este servidor y todavía vigente no hace falta repetirlo.
+        const quoted =
+          signed && signed.k === key
+            ? (signed.d as QuotedDelivery)
+            : quotedDelivery(await (point ? quotePoint(point) : quoteShipping(customer.address, customer.city)));
+        input.delivery = quoted
+          ? { method: 'shipping', ...quoted, fee: shippingFee(quoted.km, shippingSettings) }
+          : { method: 'shipping', km: null, fee: null, ...(point ? { point, pinned: true } : {}) };
       } else {
         input.delivery = { method: 'pickup', km: null, fee: 0 };
       }
@@ -298,6 +306,18 @@ export function createRouter(store: DataStore, catalog: CatalogRepository, auth:
         if (body.shipping !== undefined) data.settings.shipping = parseShippingSettings(body.shipping, data.settings.shipping);
       });
       res.json(adminData());
+    }),
+  );
+
+  /** Hoja de ruta de un pedido: se calcula al abrirla y no modifica el pedido. */
+  admin.get(
+    '/orders/:id/route',
+    wrap(async (req, res) => {
+      const order = store.get().orders.find((candidate) => candidate.id === String(req.params.id));
+      if (!order) throw new HttpError(404, 'Pedido no encontrado.');
+      if (order.delivery?.method === 'pickup') throw new HttpError(400, 'Este pedido se retira en el local.');
+      const { delivery, customer } = order;
+      res.json(await (delivery?.point ? quotePoint(delivery.point) : quoteShipping(customer.address, customer.city)));
     }),
   );
 

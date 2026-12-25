@@ -4,121 +4,62 @@
  * o SHIPPING_ORIGIN_ADDRESS para buscarlo por dirección). Nunca lanza: ante cualquier falla
  * devuelve status 'unavailable' y la tienda muestra "envío a coordinar".
  */
-import type { RouteSheet } from '../src/lib/shipping.js';
+import { buildRouteUrl, type GeoPoint, type RouteSheet } from '../src/lib/shipping.js';
+import { geocode } from './geocode.js';
+import { MapError, postJson } from './heigit.js';
 
-// api.openrouteservice.org se apagó el 24/11/2026; HeiGIT unificó sus servicios en este dominio.
-const HEIGIT = 'https://api.heigit.org';
-const TIMEOUT_MS = 3500;
 const MAX_PATH_POINTS = 120;
 
 export type QuoteResult =
-  | { status: 'ok'; km: number; label: string; route: RouteSheet }
+  | {
+      status: 'ok';
+      km: number;
+      label: string;
+      route: RouteSheet;
+      /** Punto de entrega usado para medir. */
+      point: GeoPoint;
+      /** El cliente lo marcó en el mapa. */
+      pinned?: boolean;
+      /** Se encontró la calle pero no la altura. */
+      approximate?: boolean;
+    }
   | { status: 'not_found' | 'unavailable'; km?: number };
 
-interface Point {
-  lon: number;
-  lat: number;
-}
-
 const cache = new Map<string, QuoteResult>();
-let originCache: Point | null = null;
-
-/** Error con el código HTTP del mapa; nunca incluye la URL porque lleva la clave. */
-class MapError extends Error {
-  constructor(readonly status: number) {
-    super(`respuesta ${status}`);
-  }
-}
-
-/** Un reintento ante demoras, cortes o errores del servicio; los 4xx (clave, cuota) no se repiten. */
-async function requestJson(url: string, init: RequestInit = {}): Promise<unknown> {
-  try {
-    return await requestOnce(url, init);
-  } catch (error) {
-    if (error instanceof MapError && error.status < 500) throw error;
-    return requestOnce(url, init);
-  }
-}
-
-async function requestOnce(url: string, init: RequestInit): Promise<unknown> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-  try {
-    const response = await fetch(url, { ...init, signal: controller.signal });
-    if (!response.ok) throw new MapError(response.status);
-    return await response.json();
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-const getJson = (path: string, params: Record<string, string>, key: string): Promise<unknown> =>
-  requestJson(`${HEIGIT}${path}?${new URLSearchParams({ api_key: key, ...params }).toString()}`);
-
-// TODO: HeiGIT retira Pelias (búsqueda de direcciones) el 31/03/2027; su reemplazo es Photon (/photon/v1).
+let originCache: GeoPoint | null = null;
 
 /** Se usa POST porque el GET de ORS ignora el idioma y devuelve las indicaciones en inglés. */
-const getRoute = (origin: Point, dest: Point, key: string): Promise<unknown> =>
-  requestJson(`${HEIGIT}/openrouteservice/v2/directions/driving-car/geojson`, {
-    method: 'POST',
-    headers: { Authorization: key, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
+const getRoute = (origin: GeoPoint, dest: GeoPoint, key: string): Promise<unknown> =>
+  postJson(
+    '/openrouteservice/v2/directions/driving-car/geojson',
+    {
       coordinates: [
         [origin.lon, origin.lat],
         [dest.lon, dest.lat],
       ],
       language: 'es',
-    }),
-  });
+    },
+    key,
+  );
 
 const isNum = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 
-/** Resultados que son una zona y no una calle: usarlos mediría la distancia hasta el centro de la ciudad. */
-const AREA_LAYERS = new Set([
-  'neighbourhood', 'borough', 'localadmin', 'locality', 'county', 'macrocounty', 'region', 'macroregion', 'country', 'coarse', 'postalcode',
-]);
-
-async function geocode(text: string, key: string, focus?: Point): Promise<{ point: Point; label: string } | null> {
-  const params: Record<string, string> = { text, size: '1' };
-  if (focus) {
-    params['focus.point.lon'] = String(focus.lon);
-    params['focus.point.lat'] = String(focus.lat);
-  }
-  const data = (await getJson('/pelias/v1/search', params, key)) as {
-    features?: { geometry?: { coordinates?: unknown[] }; properties?: { label?: unknown; layer?: unknown } }[];
-  };
-  const feature = data.features?.[0];
-  const [lon, lat] = feature?.geometry?.coordinates ?? [];
-  if (!feature || !isNum(lon) || !isNum(lat)) return null;
-  if (AREA_LAYERS.has(String(feature.properties?.layer))) return null;
-  const label = typeof feature.properties?.label === 'string' ? feature.properties.label : text;
-  return { point: { lon, lat }, label };
+/** Ubicación del local según las variables de entorno, sin consultar el mapa. */
+export function configuredOrigin(): GeoPoint | null {
+  const { SHIPPING_ORIGIN_LAT: rawLat, SHIPPING_ORIGIN_LNG: rawLon } = process.env;
+  const lat = Number(rawLat);
+  const lon = Number(rawLon);
+  return rawLat && rawLon && isNum(lat) && isNum(lon) ? { lat, lon } : null;
 }
 
-async function getOrigin(key: string): Promise<Point | null> {
+async function getOrigin(key: string): Promise<GeoPoint | null> {
+  const configured = configuredOrigin();
+  if (configured) return configured;
   if (originCache) return originCache;
-  const lat = Number(process.env.SHIPPING_ORIGIN_LAT);
-  const lon = Number(process.env.SHIPPING_ORIGIN_LNG);
-  if (process.env.SHIPPING_ORIGIN_LAT && process.env.SHIPPING_ORIGIN_LNG && isNum(lat) && isNum(lon)) {
-    originCache = { lat, lon };
-    return originCache;
-  }
   const address = process.env.SHIPPING_ORIGIN_ADDRESS?.trim();
   if (!address) return null;
-  const found = await geocode(address, key);
-  if (found) originCache = found.point;
+  originCache = (await geocode(address, '', key))?.point ?? null;
   return originCache;
-}
-
-/** Link de Google Maps con la ruta en auto entre dos puntos. */
-export function buildRouteUrl(origin: Point, dest: Point): string {
-  const params = new URLSearchParams({
-    api: '1',
-    origin: `${origin.lat},${origin.lon}`,
-    destination: `${dest.lat},${dest.lon}`,
-    travelmode: 'driving',
-  });
-  return `https://www.google.com/maps/dir/?${params.toString()}`;
 }
 
 interface ParsedRoute {
@@ -175,18 +116,39 @@ export function quoteKey(address: string, city: string): string {
   return `${address} | ${city}`.toLowerCase().replace(/\s+/g, ' ').trim();
 }
 
-export async function quoteShipping(address: string, city = ''): Promise<QuoteResult> {
+export const pointKey = (point: GeoPoint): string => `@${point.lat.toFixed(5)},${point.lon.toFixed(5)}`;
+
+/** Lee un punto que llega de afuera (dato no confiable). */
+export function readPoint(raw: unknown): GeoPoint | null {
+  const { lat, lon } = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>;
+  return isNum(lat) && isNum(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { lat, lon } : null;
+}
+
+/** Calcula el envío buscando la dirección escrita. */
+export function quoteShipping(address: string, city = ''): Promise<QuoteResult> {
+  return quote(quoteKey(address, city), (key, origin) => geocode(address, city, key, origin));
+}
+
+/** Calcula el envío hasta un punto marcado en el mapa. */
+export function quotePoint(point: GeoPoint): Promise<QuoteResult> {
+  return quote(pointKey(point), async () => ({ point, label: 'Ubicación marcada en el mapa', pinned: true }));
+}
+
+type Target = { point: GeoPoint; label: string; pinned?: boolean; approximate?: boolean };
+
+async function quote(
+  cacheKey: string,
+  findTarget: (key: string, origin: GeoPoint) => Promise<Target | null>,
+): Promise<QuoteResult> {
   const key = process.env.ORS_API_KEY;
   if (!key) return { status: 'unavailable' };
-
-  const cacheKey = quoteKey(address, city);
   const cached = cache.get(cacheKey);
   if (cached) return cached;
 
   try {
     const origin = await getOrigin(key);
     if (!origin) return { status: 'unavailable' };
-    const target = await geocode([address, city].filter(Boolean).join(', '), key, origin);
+    const target = await findTarget(key, origin);
     if (!target) return remember(cacheKey, { status: 'not_found' });
 
     const parsed = parseRoute(await getRoute(origin, target.point, key));
@@ -195,6 +157,9 @@ export async function quoteShipping(address: string, city = ''): Promise<QuoteRe
       status: 'ok',
       km: parsed.km,
       label: target.label,
+      point: target.point,
+      ...(target.pinned ? { pinned: true } : {}),
+      ...(target.approximate ? { approximate: true } : {}),
       route: {
         steps: parsed.steps,
         path: parsed.path,
@@ -203,6 +168,8 @@ export async function quoteShipping(address: string, city = ''): Promise<QuoteRe
       },
     });
   } catch (error) {
+    // El mapa responde 404 cuando no hay una calle cerca del punto.
+    if (error instanceof MapError && error.status === 404) return { status: 'not_found' };
     const reason = error instanceof MapError ? error.message : error instanceof Error ? error.name : 'error desconocido';
     console.error(`No se pudo calcular el envío: ${reason}.`);
     return { status: 'unavailable' };
