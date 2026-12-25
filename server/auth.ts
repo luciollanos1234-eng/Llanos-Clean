@@ -88,7 +88,32 @@ export function createAuth(config: Config) {
 
   const loginLimiter = createLimiter(5, 60_000);
 
+  /** Firma un objeto con vencimiento (para el cálculo de envío). */
+  const signData = (data: Record<string, unknown>, ttlMs: number): string => {
+    const payload = Buffer.from(JSON.stringify({ ...data, exp: Date.now() + ttlMs })).toString('base64url');
+    return `q.${payload}.${sign(`q.${payload}`)}`;
+  };
+
+  const readSignedData = (token: unknown): Record<string, unknown> | null => {
+    if (typeof token !== 'string') return null;
+    const [prefix, payload, signature] = token.split('.');
+    if (prefix !== 'q' || !payload || !signature) return null;
+    const received = Buffer.from(signature);
+    const expected = Buffer.from(sign(`q.${payload}`));
+    if (received.length !== expected.length || !timingSafeEqual(received, expected)) {
+      return null;
+    }
+    try {
+      const data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as Record<string, unknown>;
+      return typeof data.exp === 'number' && data.exp > Date.now() ? data : null;
+    } catch {
+      return null;
+    }
+  };
+
   return {
+    signData,
+    readSignedData,
     isAuthenticated: (req: Request): boolean => verifyToken(readCookie(req, COOKIE_NAME)),
 
     requireAdmin: (req: Request, _res: Response, next: NextFunction): void => {

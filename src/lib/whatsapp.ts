@@ -28,9 +28,10 @@ export function buildOrderMessage({
     delivery.method === 'pickup'
       ? [`Entrega: retiro en el local (${store.address})`]
       : [
-          `Dirección de envío: ${customer.address.trim()}, ${customer.city.trim()}`,
+          `Dirección de envío: ${[customer.address.trim(), customer.city.trim()].filter(Boolean).join(', ')}`,
           ...(delivery.resolvedAddress ? [`Ubicación detectada: ${delivery.resolvedAddress}`] : []),
           ...(delivery.km !== null ? [`Distancia: ${delivery.km} km`] : []),
+          ...(delivery.routeUrl ? [`Ruta: ${delivery.routeUrl}`] : []),
         ];
   const rows = [
     orderNumber ? `*Nuevo pedido N° ${orderNumber}*` : '*Nuevo pedido*',
