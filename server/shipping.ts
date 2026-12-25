@@ -6,7 +6,8 @@
  */
 import type { RouteSheet } from '../src/lib/shipping.js';
 
-const ORS = 'https://api.openrouteservice.org';
+// api.openrouteservice.org se apagó el 24/11/2026; HeiGIT unificó sus servicios en este dominio.
+const HEIGIT = 'https://api.heigit.org';
 const TIMEOUT_MS = 3500;
 const MAX_PATH_POINTS = 120;
 
@@ -35,11 +36,13 @@ async function requestJson(url: string, init: RequestInit = {}): Promise<unknown
 }
 
 const getJson = (path: string, params: Record<string, string>, key: string): Promise<unknown> =>
-  requestJson(`${ORS}${path}?${new URLSearchParams({ api_key: key, ...params }).toString()}`);
+  requestJson(`${HEIGIT}${path}?${new URLSearchParams({ api_key: key, ...params }).toString()}`);
+
+// TODO: HeiGIT retira Pelias (búsqueda de direcciones) el 31/03/2027; su reemplazo es Photon (/photon/v1).
 
 /** Se usa POST porque el GET de ORS ignora el idioma y devuelve las indicaciones en inglés. */
 const getRoute = (origin: Point, dest: Point, key: string): Promise<unknown> =>
-  requestJson(`${ORS}/v2/directions/driving-car/geojson`, {
+  requestJson(`${HEIGIT}/openrouteservice/v2/directions/driving-car/geojson`, {
     method: 'POST',
     headers: { Authorization: key, 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -59,7 +62,7 @@ async function geocode(text: string, key: string, focus?: Point): Promise<{ poin
     params['focus.point.lon'] = String(focus.lon);
     params['focus.point.lat'] = String(focus.lat);
   }
-  const data = (await getJson('/geocode/search', params, key)) as {
+  const data = (await getJson('/pelias/v1/search', params, key)) as {
     features?: { geometry?: { coordinates?: unknown[] }; properties?: { label?: unknown } }[];
   };
   const feature = data.features?.[0];
