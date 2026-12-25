@@ -1,6 +1,7 @@
 import type { CategoryDraft, ProductCatalog, ProductDraft } from '@/types';
 import type { AdminSnapshot, NewMovement, OrderStatus } from '../types';
 import type { ShippingSettings, StoreProfile } from '@/types';
+import type { ShippingQuote } from '@/lib/ordersApi';
 
 export const UNAUTHORIZED_EVENT = 'admin:unauthorized';
 
@@ -67,6 +68,7 @@ export const adminApi = {
     request<AdminSnapshot>('PUT', `/api/admin/movements/${encodeURIComponent(id)}`, movement),
   deleteMovement: (id: string) => request<AdminSnapshot>('DELETE', `/api/admin/movements/${encodeURIComponent(id)}`),
   updateSettings: (patch: SettingsPatch) => request<AdminSnapshot>('PATCH', '/api/admin/settings', patch),
+  getOrderRoute: (id: string) => request<ShippingQuote>('GET', `/api/admin/orders/${encodeURIComponent(id)}/route`),
   setOrderStatus: (id: string, status: OrderStatus, date?: string) =>
     request<AdminSnapshot>('POST', `/api/admin/orders/${encodeURIComponent(id)}/status`, { status, date }),
 };

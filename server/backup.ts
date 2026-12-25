@@ -6,6 +6,7 @@ import { parseCatalog } from './catalog.js';
 import { parseServerData } from './db.js';
 import { parseShippingSettings, parseStoreProfile } from './settings.js';
 import { HttpError } from './errors.js';
+import { readPoint } from './shipping.js';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -73,7 +74,8 @@ function parseOrder(raw: unknown, productIds: ReadonlySet<string>): Order {
       (raw.delivery.fee !== null && !isMoney(raw.delivery.fee)) ||
       (raw.delivery.resolvedAddress !== undefined && !isText(raw.delivery.resolvedAddress, 300)) ||
       (raw.delivery.routeUrl !== undefined &&
-        (!isText(raw.delivery.routeUrl, 500) || !raw.delivery.routeUrl.startsWith('https://www.google.com/maps/')))
+        (!isText(raw.delivery.routeUrl, 500) || !raw.delivery.routeUrl.startsWith('https://www.google.com/maps/'))) ||
+      (raw.delivery.point !== undefined && !readPoint(raw.delivery.point))
     ) {
       throw new HttpError(400, 'El respaldo contiene datos de entrega inválidos.');
     }

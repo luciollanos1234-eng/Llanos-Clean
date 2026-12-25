@@ -53,7 +53,18 @@ async function persist(file: string, data: ServerData): Promise<void> {
   await mkdir(dirname(file), { recursive: true });
   const temp = `${file}.tmp`;
   await writeFile(temp, JSON.stringify(data, null, 2), 'utf8');
-  await rename(temp, file); // reemplazo atómico: nunca queda un archivo a medio escribir
+  // Reemplazo atómico: nunca queda un archivo a medio escribir. En Windows falla si otro programa
+  // (OneDrive, antivirus) lo está leyendo justo en ese momento, por eso se reintenta.
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      await rename(temp, file);
+      return;
+    } catch (error) {
+      const { code } = error as NodeJS.ErrnoException;
+      if (attempt >= 8 || (code !== 'EPERM' && code !== 'EBUSY' && code !== 'EACCES')) throw error;
+      await new Promise((resolve) => setTimeout(resolve, attempt * 25));
+    }
+  }
 }
 
 /** Base de datos en un archivo JSON. Las escrituras se encolan para que no se pisen. */
