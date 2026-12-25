@@ -14,7 +14,10 @@ interface OrderSummary {
   store: StoreProfile;
 }
 
-/** Arma el texto del pedido que se envía por WhatsApp. */
+/** El cliente escribe texto libre: sin saltos ni asteriscos que rompan el formato del mensaje. */
+const clean = (value: string): string => value.replace(/[*_~`]/g, '').replace(/\s+/g, ' ').trim();
+
+/** Arma el texto del pedido que se envía por WhatsApp (*negrita*). */
 export function buildOrderMessage({
   customer,
   lines,
@@ -24,40 +27,46 @@ export function buildOrderMessage({
   delivery,
   store,
 }: OrderSummary): string {
-  const deliveryRows =
-    delivery.method === 'pickup'
-      ? [`Entrega: retiro en el local (${store.address})`]
-      : [
-          `Dirección de envío: ${[customer.address.trim(), customer.city.trim()].filter(Boolean).join(', ')}`,
-          ...(delivery.resolvedAddress ? [`Ubicación detectada: ${delivery.resolvedAddress}`] : []),
-          ...(delivery.km !== null ? [`Distancia: ${delivery.km} km`] : []),
-          ...(delivery.routeUrl ? [`Ruta: ${delivery.routeUrl}`] : []),
-        ];
-  const rows = [
-    orderNumber ? `*Nuevo pedido N° ${orderNumber}*` : '*Nuevo pedido*',
-    `Cliente: ${customer.name.trim()}`,
+  const pickup = delivery.method === 'pickup';
+  const deliveryRows = pickup
+    ? ['*Entrega:* Retiro en el local', `*Local:* ${store.address}`, `*Horario:* ${store.hours}`]
+    : [
+        '*Entrega:* Envío a domicilio',
+        `*Dirección:* ${[customer.address, customer.city].map(clean).filter(Boolean).join(', ')}`,
+        ...(delivery.pinned ? [`*Ubicación en el mapa:* ${delivery.resolvedAddress ?? 'marcada por el cliente'}`] : []),
+        ...(delivery.approximate ? ['*Atención:* ubicación aproximada, confirmar la altura'] : []),
+        ...(delivery.km !== null ? [`*Distancia:* ${delivery.km.toLocaleString('es-AR')} km`] : []),
+      ];
+  const notes = clean(customer.notes);
+
+  return [
+    `¡Hola, ${store.name}! Quiero confirmar este pedido:`,
+    '',
+    orderNumber ? `*PEDIDO N° ${orderNumber}*` : '*PEDIDO*',
+    `*Cliente:* ${clean(customer.name)}`,
     ...deliveryRows,
+    ...(notes ? [`*Notas:* ${notes}`] : []),
     '',
-    'Productos:',
-    ...lines.map(
-      ({ product, quantity, unitPrice, subtotal }) =>
-        `- ${quantity} x ${product.name} (Modelo ${product.model}, Cód. ${product.code}, ${product.size}) a ${formatMoney(unitPrice)} c/u = ${formatMoney(subtotal)}`,
-    ),
+    `*PRODUCTOS* (${totalUnits} ${totalUnits === 1 ? 'unidad' : 'unidades'})`,
+    ...lines.flatMap(({ product, quantity, unitPrice, subtotal }) => [
+      `• ${quantity} x ${product.name} - ${product.size} (Cód. ${product.code})`,
+      `   ${quantity > 1 ? `${formatMoney(unitPrice)} c/u = ` : ''}${formatMoney(subtotal)}`,
+    ]),
     '',
-    `Cantidad total: ${totalUnits} unidades`,
     `Productos: ${formatMoney(total)}`,
-    feeText(delivery),
+    pickup ? 'Retiro: sin costo' : feeText(delivery),
     delivery.fee === null
-      ? `Total a cobrar: ${formatMoney(total)} + envío a coordinar`
-      : `Total a cobrar: ${formatMoney(total + delivery.fee)}`,
-    `Volvé a comprar: ${window.location.origin}`,
-  ];
+      ? `*TOTAL: ${formatMoney(total)} + envío a coordinar*`
+      : `*TOTAL A PAGAR: ${formatMoney(total + delivery.fee)}*`,
+    ...(store.paymentMethods ? [`*Medios de pago:* ${store.paymentMethods}`] : []),
+    ...(!pickup && delivery.routeUrl ? ['', '*Cómo llegar (satélite):*', delivery.routeUrl] : []),
+  ].join('\n');
+}
 
-  if (customer.notes.trim()) {
-    rows.push('', `Notas: ${customer.notes.trim()}`);
-  }
-
-  return rows.join('\n');
+/** Deja el número como lo pide WhatsApp: solo dígitos y, si es argentino, con el 9 después del 54. */
+export function normalizeWhatsAppNumber(value: string): string {
+  const digits = value.replace(/\D/g, '');
+  return /^54[1-8]\d{9}$/.test(digits) ? `549${digits.slice(2)}` : digits;
 }
 
 /**

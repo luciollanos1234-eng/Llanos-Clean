@@ -28,7 +28,7 @@ export interface DeliveryInfo {
 /** Vista satelital y viaje en auto. Los links documentados de Google (api=1) no permiten elegir satélite en rutas. */
 const GOOGLE_SATELLITE = 'data=!3m1!1e3!4m2!4m1!3e0';
 const asText = (place: GeoPoint | string): string =>
-  typeof place === 'string' ? encodeURIComponent(place) : `${place.lat},${place.lon}`;
+  typeof place === 'string' ? encodeURIComponent(place) : `${Number(place.lat.toFixed(6))},${Number(place.lon.toFixed(6))}`;
 
 /** Link de Google Maps, en vista satelital, con la ruta en auto. Sin origen, Google usa la ubicación actual. */
 export function buildRouteUrl(origin: GeoPoint | string, dest: GeoPoint | string): string {

@@ -1,10 +1,16 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CategoryDraft, ProductDraft } from '@/types';
 import { adminApi, ApiError, type SettingsPatch } from '../lib/api';
 import type { AdminSnapshot, NewMovement, OrderStatus } from '../types';
 
-/** Cada cuánto se vuelve a pedir el estado al servidor (para ver pedidos nuevos sin recargar). */
-const POLL_MS = 15_000;
+/**
+ * Cada cuánto se buscan pedidos nuevos. Cada consulta lee Vercel Blob, que en el plan gratis tiene un
+ * cupo mensual: con el panel en uso es seguido y, si quedó abierto sin usar, muy de vez en cuando.
+ */
+const ACTIVE_MS = 20_000;
+const IDLE_MS = 10 * 60_000;
+/** Sin tocar el panel por este tiempo se considera sin uso. */
+const IDLE_AFTER_MS = 5 * 60_000;
 
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : 'Ocurrió un error inesperado.';
@@ -13,37 +19,84 @@ export function useAdminData() {
   const [data, setData] = useState<AdminSnapshot | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  const refresh = useCallback(async () => {
-    try {
-      setData(await adminApi.getData());
-      setLoadError(null);
-    } catch (error) {
-      // Un 401 ya lo maneja AuthProvider (vuelve al login).
-      if (!(error instanceof ApiError && error.status === 401)) setLoadError(messageOf(error));
-    }
+  const [liveError, setLiveError] = useState(false);
+  const [updatedAt, setUpdatedAt] = useState<number | null>(null);
+  /** Cambia con cada acción: una consulta que empezó antes no puede pisar su resultado. */
+  const version = useRef(0);
+  const loaded = useRef(false);
+
+  const adopt = useCallback((next: (previous: AdminSnapshot | null) => AdminSnapshot | null) => {
+    setData(next);
+    setLoadError(null);
+    setLiveError(false);
+    setUpdatedAt(Date.now());
   }, []);
 
+  const refresh = useCallback(async () => {
+    const started = version.current;
+    try {
+      if (loaded.current) {
+        const live = await adminApi.getLive();
+        if (started === version.current) adopt((previous) => previous && { ...previous, ...live });
+      } else {
+        const snapshot = await adminApi.getData();
+        loaded.current = true;
+        if (started === version.current) adopt(() => snapshot);
+      }
+    } catch (error) {
+      // Un 401 ya lo maneja AuthProvider (vuelve al login).
+      if (error instanceof ApiError && error.status === 401) return;
+      setLoadError(messageOf(error));
+      setLiveError(true);
+    }
+  }, [adopt]);
+
   useEffect(() => {
-    void refresh();
-    const timer = window.setInterval(() => void refresh(), POLL_MS);
-    const onFocus = () => void refresh();
-    window.addEventListener('focus', onFocus);
+    let lastUse = Date.now();
+    let lastRequest = 0;
+    let pending = false;
+    const update = async () => {
+      if (pending) return;
+      pending = true;
+      lastRequest = Date.now();
+      await refresh();
+      pending = false;
+    };
+    const tick = () => {
+      const active = !document.hidden && Date.now() - lastUse < IDLE_AFTER_MS;
+      if (Date.now() - lastRequest >= (active ? ACTIVE_MS : IDLE_MS)) void update();
+    };
+    const onUse = () => {
+      lastUse = Date.now();
+      tick();
+    };
+    const onVisible = () => {
+      if (!document.hidden) onUse();
+    };
+    void update();
+    const timer = window.setInterval(tick, 1_000);
+    const useEvents = ['pointerdown', 'pointermove', 'keydown', 'scroll', 'focus'] as const;
+    for (const name of useEvents) window.addEventListener(name, onUse, { passive: true });
+    document.addEventListener('visibilitychange', onVisible);
     return () => {
       window.clearInterval(timer);
-      window.removeEventListener('focus', onFocus);
+      for (const name of useEvents) window.removeEventListener(name, onUse);
+      document.removeEventListener('visibilitychange', onVisible);
     };
   }, [refresh]);
 
   /** Ejecuta una acción y adopta el estado actualizado que devuelve el servidor. Devuelve el error o null. */
   const run = useCallback(async (action: () => Promise<AdminSnapshot>): Promise<string | null> => {
+    version.current += 1;
     try {
-      setData(await action());
-      setLoadError(null);
+      const snapshot = await action();
+      version.current += 1;
+      adopt(() => snapshot);
       return null;
     } catch (error) {
       return messageOf(error);
     }
-  }, []);
+  }, [adopt]);
 
   const addMovement = useCallback((movement: NewMovement) => run(() => adminApi.addMovement(movement)), [run]);
   const updateMovement = useCallback(
@@ -72,6 +125,9 @@ export function useAdminData() {
   return {
     data,
     loadError,
+    /** La última consulta falló: lo que se ve puede estar desactualizado. */
+    liveError,
+    updatedAt,
     refresh,
     addCategory,
     editCategory,
