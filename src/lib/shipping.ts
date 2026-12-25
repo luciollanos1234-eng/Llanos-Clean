@@ -4,6 +4,11 @@ import type { ShippingSettings } from '../types';
 
 export type DeliveryMethod = 'pickup' | 'shipping';
 
+export interface GeoPoint {
+  lat: number;
+  lon: number;
+}
+
 export interface DeliveryInfo {
   method: DeliveryMethod;
   km: number | null;
@@ -12,6 +17,33 @@ export interface DeliveryInfo {
   resolvedAddress?: string;
   /** Link de Google Maps con la ruta local → dirección (solo envíos calculados). */
   routeUrl?: string;
+  /** Punto de entrega usado para medir la distancia. */
+  point?: GeoPoint;
+  /** El cliente marcó el punto en el mapa: el precio depende de esa marca, no de la dirección escrita. */
+  pinned?: boolean;
+  /** Se encontró la calle pero no la altura exacta. */
+  approximate?: boolean;
+}
+
+/** Vista satelital y viaje en auto. Los links documentados de Google (api=1) no permiten elegir satélite en rutas. */
+const GOOGLE_SATELLITE = 'data=!3m1!1e3!4m2!4m1!3e0';
+const asText = (place: GeoPoint | string): string =>
+  typeof place === 'string' ? encodeURIComponent(place) : `${place.lat},${place.lon}`;
+
+/** Link de Google Maps, en vista satelital, con la ruta en auto. Sin origen, Google usa la ubicación actual. */
+export function buildRouteUrl(origin: GeoPoint | string, dest: GeoPoint | string): string {
+  return `https://www.google.com/maps/dir/${asText(origin)}/${asText(dest)}/${GOOGLE_SATELLITE}`;
+}
+
+/** Los pedidos viejos guardaron el link en formato mapa: se convierte a satélite al mostrarlo. */
+export function toSatelliteUrl(url: string): string {
+  try {
+    const params = new URL(url).searchParams;
+    const destination = params.get('destination');
+    return destination ? buildRouteUrl(params.get('origin') ?? '', destination) : url;
+  } catch {
+    return url;
+  }
 }
 
 /** Un paso de la hoja de ruta. */

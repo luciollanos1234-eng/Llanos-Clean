@@ -1,5 +1,5 @@
 import type { CartLine, CustomerData } from '@/types';
-import type { DeliveryInfo, DeliveryMethod, RouteSheet } from './shipping';
+import type { DeliveryInfo, DeliveryMethod, GeoPoint, RouteSheet } from './shipping';
 
 export interface ShippingQuote {
   status: 'ok' | 'not_found' | 'unavailable';
@@ -7,17 +7,22 @@ export interface ShippingQuote {
   label?: string;
   /** Hoja de ruta (solo cuando status es 'ok'). */
   route?: RouteSheet;
+  point?: GeoPoint;
+  /** El cliente marcó el punto en el mapa. */
+  pinned?: boolean;
+  /** Se encontró la calle pero no la altura exacta. */
+  approximate?: boolean;
   /** Firma del servidor; se manda con el pedido para no recalcular. */
   token?: string;
 }
 
-/** Pide al servidor la distancia por calle hasta la dirección. Nunca lanza. */
-export async function fetchShippingQuote(address: string, city: string): Promise<ShippingQuote> {
+/** Pide al servidor la distancia por calle hasta la dirección o hasta un punto del mapa. Nunca lanza. */
+export async function fetchShippingQuote(target: { address: string; city: string } | { point: GeoPoint }): Promise<ShippingQuote> {
   try {
     const response = await fetch('/api/shipping/quote', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ address, city }),
+      body: JSON.stringify(target),
     });
     if (!response.ok) return { status: 'unavailable' };
     return (await response.json()) as ShippingQuote;
@@ -40,7 +45,7 @@ export async function submitOrder(
   customer: CustomerData,
   lines: CartLine[],
   method: DeliveryMethod,
-  quoteToken?: string,
+  quote?: { token?: string; point?: GeoPoint },
 ): Promise<SubmittedOrder> {
   try {
     const response = await fetch('/api/orders', {
@@ -48,7 +53,7 @@ export async function submitOrder(
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         customer,
-        delivery: { method, quoteToken },
+        delivery: { method, quoteToken: quote?.token, point: quote?.point },
         items: lines.map((line) => ({ productId: line.product.id, quantity: line.quantity })),
       }),
     });

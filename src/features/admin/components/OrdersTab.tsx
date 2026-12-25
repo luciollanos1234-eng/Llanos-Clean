@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { feeText } from '@/lib/shipping';
+import { buildRouteUrl, feeText, toSatelliteUrl } from '@/lib/shipping';
 import { formatMoney, todayISO } from '@/lib/format';
 import type { Product } from '@/types';
 import type { Order, OrderStatus } from '../types';
 import { cardClass, dangerButton, inputClass, primaryButton, secondaryButton } from '../ui';
+import { OrderRoute } from './OrderRoute';
 
 interface OrdersTabProps {
   orders: Order[];
@@ -69,11 +70,22 @@ function OrderCard({ order, productById, onSetStatus }: OrderCardProps) {
             {feeText(order.delivery)}
             {order.delivery?.method === 'shipping' && order.delivery.km != null && ` · ${order.delivery.km} km`}
           </span>
+          {order.delivery?.pinned && (
+            <span className="text-sm font-semibold text-strong">
+              Ubicación marcada por el cliente en el mapa: verificá que coincida con la dirección.
+            </span>
+          )}
+          {order.delivery?.approximate && (
+            <span className="text-sm font-semibold text-strong">
+              Ubicación aproximada: el mapa encontró la calle, pero no la altura exacta.
+            </span>
+          )}
           {order.delivery?.method !== 'pickup' && (
             <a
               href={
-                order.delivery?.routeUrl ??
-                `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent([order.customer.address, order.customer.city].filter(Boolean).join(', '))}`
+                order.delivery?.routeUrl
+                  ? toSatelliteUrl(order.delivery.routeUrl)
+                  : buildRouteUrl('', [order.customer.address, order.customer.city].filter(Boolean).join(', '))
               }
               target="_blank"
               rel="noopener noreferrer"
@@ -106,6 +118,17 @@ function OrderCard({ order, productById, onSetStatus }: OrderCardProps) {
           );
         })}
       </ul>
+
+      {order.delivery?.method !== 'pickup' && (
+        <OrderRoute
+          order={order}
+          itemNames={order.items.map((item) => {
+            const product = productById.get(item.productId);
+            const model = item.model ?? product?.model;
+            return `${item.quantity} × ${item.productName ?? product?.name ?? item.productId}${model ? ` · ${model}` : ''}`;
+          })}
+        />
+      )}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <span className="font-display text-xl font-bold">
