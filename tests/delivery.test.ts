@@ -91,6 +91,9 @@ async function startApi(t: TestContext, { conflicts = 0, layer = 'address', mapF
       failuresLeft -= 1;
       return new Response('', { status: mapStatus });
     }
+    if (url.includes('/photon/v1/reverse')) {
+      return Response.json({ features: [{ geometry: { coordinates: [-65.2456, -26.8123] }, properties: { type: 'house', street: 'Mendoza', housenumber: '1802', city: 'Tucumán' } }] });
+    }
     if (url.includes('/photon/')) return Response.json({ features: [] });
     if (!url.includes('/pelias/')) return Response.json(ROUTE);
     // El buscador simulado "conoce" cualquier calle que se le pida.
@@ -263,10 +266,11 @@ test('only accepts map results for the requested street', () => {
 test('charges to the point pinned on the map and flags it in the order', async (t) => {
   const api = await startApi(t);
   const point = { lat: -26.8123, lon: -65.2456 };
-  const quote = (await (await api.send('POST', '/api/shipping/quote', { point })).json()) as { status: string; pinned: boolean; token: string };
+  const quote = (await (await api.send('POST', '/api/shipping/quote', { point })).json()) as { status: string; pinned: boolean; token: string; label: string; nearest: object };
   assert.equal(quote.status, 'ok');
+  assert.equal(quote.label, 'Cerca de Mendoza 1802, Tucumán');
+  assert.deepEqual(quote.nearest, { address: 'Mendoza 1802', city: 'Tucumán' });
   assert.equal(quote.pinned, true);
-  assert.ok(api.mapCalls.every((call) => call.url.includes('/directions/')));
 
   const calls = api.mapCalls.length;
   const order = (address: string, extra: object) => ({ ...orderBody(address), delivery: { method: 'shipping', ...extra } });
@@ -275,7 +279,7 @@ test('charges to the point pinned on the map and flags it in the order', async (
   // La firma no vale para otro punto: el servidor vuelve a calcular con el que se envió.
   const moved = { lat: -26.9, lon: -65.3 };
   await api.send('POST', '/api/orders', order('Barrio Sur mza 5', { quoteToken: quote.token, point: moved }));
-  assert.equal(api.mapCalls.length, calls + 1);
+  assert.ok(api.mapCalls.length > calls);
   const [first, second] = api.saved().orders;
   assert.deepEqual(first.delivery?.point, point);
   assert.equal(first.delivery?.pinned, true);

@@ -1,4 +1,5 @@
 import { lazy, Suspense, useState } from 'react';
+import { getCurrentLocation } from '@/lib/geolocation';
 import type { GeoPoint } from '@/lib/shipping';
 
 const SatelliteMap = lazy(() => import('./SatelliteMap'));
@@ -19,21 +20,16 @@ export function LocationPicker({ origin, initial, busy, onConfirm, onClose }: Lo
   const [locatedAt, setLocatedAt] = useState(0);
   const [message, setMessage] = useState<string | null>(null);
 
-  const locate = () => {
-    if (!navigator.geolocation) {
-      setMessage('Tu navegador no permite obtener la ubicación. Marcala en el mapa.');
+  const locate = async () => {
+    setMessage('Buscando tu ubicación…');
+    const location = await getCurrentLocation();
+    if (!location.ok) {
+      setMessage(location.message);
       return;
     }
-    setMessage('Buscando tu ubicación…');
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => {
-        setPoint({ lat: coords.latitude, lon: coords.longitude });
-        setLocatedAt(Date.now());
-        setMessage('Revisá que el marcador rojo esté sobre tu casa y ajustalo si hace falta.');
-      },
-      () => setMessage('No pudimos obtener tu ubicación. Marcala en el mapa.'),
-      { enableHighAccuracy: true, timeout: 10_000 },
-    );
+    setPoint(location.point);
+    setLocatedAt(Date.now());
+    setMessage('Revisá que el marcador rojo esté sobre tu casa y ajustalo si hace falta.');
   };
 
   return (
@@ -60,7 +56,7 @@ export function LocationPicker({ origin, initial, busy, onConfirm, onClose }: Lo
         >
           {busy ? 'Calculando…' : 'Confirmar ubicación'}
         </button>
-        <button type="button" onClick={locate} className="min-h-11 rounded-[10px] border border-field px-3 font-semibold hover:bg-brand-soft">
+        <button type="button" onClick={() => void locate()} className="min-h-11 rounded-[10px] border border-field px-3 font-semibold hover:bg-brand-soft">
           Usar mi ubicación actual
         </button>
         <button type="button" onClick={onClose} className="min-h-11 rounded-[10px] px-3 font-semibold text-muted underline">

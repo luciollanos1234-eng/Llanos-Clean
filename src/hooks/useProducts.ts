@@ -2,7 +2,9 @@ import { useCallback, useEffect, useState } from 'react';
 import type { Category, Product } from '@/types';
 import { ApiError, catalogApi } from '@/features/admin/lib/api';
 
-const REFRESH_MS = 30_000;
+/** El servidor vuelve a validar precios y productos al enviar el pedido; acá alcanza con refrescar cada tanto. */
+const REFRESH_MS = 5 * 60_000;
+const MIN_FOCUS_MS = 60_000;
 
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : 'Ocurrió un error inesperado.';
@@ -27,12 +29,20 @@ export function useProducts() {
   }, []);
 
   useEffect(() => {
-    void refresh();
-    const timer = window.setInterval(() => void refresh(), REFRESH_MS);
-    window.addEventListener('focus', refresh);
+    let last = 0;
+    const update = (minAge: number) => {
+      if (document.hidden && last > 0) return;
+      if (Date.now() - last < minAge) return;
+      last = Date.now();
+      void refresh();
+    };
+    const onFocus = () => update(MIN_FOCUS_MS);
+    update(0);
+    const timer = window.setInterval(() => update(0), REFRESH_MS);
+    window.addEventListener('focus', onFocus);
     return () => {
       window.clearInterval(timer);
-      window.removeEventListener('focus', refresh);
+      window.removeEventListener('focus', onFocus);
     };
   }, [refresh]);
 

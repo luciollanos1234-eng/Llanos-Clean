@@ -10,6 +10,8 @@ export interface ShippingQuote {
   point?: GeoPoint;
   /** El cliente marcó el punto en el mapa. */
   pinned?: boolean;
+  /** Calle más cercana al punto marcado. */
+  nearest?: { address: string; city: string };
   /** Se encontró la calle pero no la altura exacta. */
   approximate?: boolean;
   /** Firma del servidor; se manda con el pedido para no recalcular. */

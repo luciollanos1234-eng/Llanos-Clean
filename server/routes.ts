@@ -39,6 +39,9 @@ function quotedDelivery(quote: QuoteResult): QuotedDelivery | null {
   };
 }
 
+/** Catálogo y datos de la tienda: la red de Vercel los guarda 30 s para no leer el almacenamiento en cada visita. */
+const PUBLIC_CACHE = 'public, max-age=0, s-maxage=30';
+
 export function createRouter(store: DataStore, catalog: CatalogRepository, auth: Auth): Router {
   const router = Router();
   const orderLimiter = createLimiter(15, 60 * 60_000);
@@ -54,12 +57,12 @@ export function createRouter(store: DataStore, catalog: CatalogRepository, auth:
     res.json({ ok: true });
   });
   router.get('/products', (_req, res) => {
-    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Cache-Control', PUBLIC_CACHE);
     const data = catalog.get();
     res.json({ categories: data.categories, products: data.products.filter((product) => product.active) });
   });
   router.get('/store-settings', (_req, res) => {
-    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Cache-Control', PUBLIC_CACHE);
     const settings = store.get().settings;
     res.json({ store: settings.store, shipping: settings.shipping, origin: configuredOrigin() });
   });
@@ -141,6 +144,11 @@ export function createRouter(store: DataStore, catalog: CatalogRepository, auth:
 
   admin.get('/data', (_req, res) => {
     res.json(adminData());
+  });
+
+  /** Consulta periódica del panel: solo pedidos, movimientos y configuración (sin releer el catálogo). */
+  admin.get('/live', (_req, res) => {
+    res.json(store.get());
   });
 
   admin.post(
