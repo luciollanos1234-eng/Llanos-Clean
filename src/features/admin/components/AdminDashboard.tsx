@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider';
 import { useAdminData } from '../hooks/useAdminData';
+import { useNewOrders } from '../hooks/useNewOrders';
 import { computeAccounting } from '../lib/accounting';
 import type { MovementType } from '../types';
 import { MovementsTab } from './MovementsTab';
@@ -35,6 +36,7 @@ export function AdminDashboard() {
   const { logout } = useAuth();
   const admin = useAdminData();
   const { data } = admin;
+  const { newOrders, dismiss } = useNewOrders(data?.orders);
   const [tab, setTab] = useState<TabId>('summary');
   const [draft, setDraft] = useState<Draft>({ type: 'purchase', productId: '', key: 0 });
 
@@ -135,6 +137,11 @@ export function AdminDashboard() {
             <div className="min-w-0 w-full md:flex-1">
               <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Panel privado</p>
               <h1 className="font-display text-xl font-bold text-slate-900 dark:text-slate-100">{activeLabel}</h1>
+              <p role="status" className={`text-xs font-medium ${admin.liveError ? 'text-danger' : 'text-muted'}`}>
+                {admin.liveError
+                  ? 'Sin conexión: los datos pueden estar desactualizados'
+                  : admin.updatedAt && `En vivo · actualizado ${new Date(admin.updatedAt).toLocaleTimeString('es-AR', { hour12: false })}`}
+              </p>
             </div>
             <div className="ml-auto flex shrink-0 items-center gap-2">
               <ThemeToggle compact />
@@ -176,6 +183,25 @@ export function AdminDashboard() {
         </nav>
 
         <main className="mx-auto max-w-[1280px] px-3 py-5 sm:px-4 sm:py-6 md:px-8 md:py-8">
+          {newOrders.length > 0 && (
+            <div role="alert" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e3a62f] bg-[#fdeed9] p-4 text-[#6b4208] dark:bg-amber-950 dark:text-amber-200">
+              <p className="font-semibold">
+                {newOrders.length === 1
+                  ? `Entró el pedido N° ${newOrders[0].number} de ${newOrders[0].customer.name}`
+                  : `Entraron ${newOrders.length} pedidos nuevos`}
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setTab('orders');
+                  dismiss();
+                }}
+                className="min-h-11 rounded-xl bg-[#6b4208] px-4 text-sm font-bold text-white"
+              >
+                Ver pedidos
+              </button>
+            </div>
+          )}
           {tab === 'summary' && <SummaryTab accounting={accounting} settings={data.settings} products={data.products} />}
           {tab === 'orders' && <OrdersTab orders={data.orders} products={data.products} onSetStatus={admin.setOrderStatus} />}
           {tab === 'products' && (
