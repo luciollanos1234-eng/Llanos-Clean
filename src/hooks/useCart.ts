@@ -3,6 +3,10 @@ import { finalPrice } from '@/lib/pricing';
 import type { CartItem, CartLine, Product } from '@/types';
 
 const CART_STORAGE_KEY = 'llanos-clean-cart';
+/** El servidor rechaza cantidades mayores: se limita acá para no perder el pedido. */
+const MAX_QUANTITY = 999;
+
+const clampQuantity = (quantity: number): number => Math.min(MAX_QUANTITY, Math.max(0, Math.floor(quantity)));
 
 function loadCartItems(): CartItem[] {
   try {
@@ -12,14 +16,17 @@ function loadCartItems(): CartItem[] {
     const parsedItems: unknown = JSON.parse(storedItems);
     if (!Array.isArray(parsedItems)) return [];
 
-    return parsedItems.filter(
-      (item): item is CartItem =>
-        typeof item === 'object'
-        && item !== null
-        && typeof (item as CartItem).productId === 'string'
-        && typeof (item as CartItem).quantity === 'number'
-        && (item as CartItem).quantity > 0,
-    );
+    return parsedItems
+      .filter(
+        (item): item is CartItem =>
+          typeof item === 'object'
+          && item !== null
+          && typeof (item as CartItem).productId === 'string'
+          && typeof (item as CartItem).quantity === 'number'
+          && Number.isFinite((item as CartItem).quantity),
+      )
+      .map((item) => ({ productId: item.productId, quantity: clampQuantity(item.quantity) }))
+      .filter((item) => item.quantity > 0);
   } catch {
     return [];
   }
@@ -29,7 +36,11 @@ export function useCart(products: Product[]) {
   const [items, setItems] = useState<CartItem[]>(loadCartItems);
 
   useEffect(() => {
-    localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(items));
+    try {
+      localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(items));
+    } catch {
+      // Navegación privada o almacenamiento lleno: el carrito sigue funcionando sin guardarse.
+    }
   }, [items]);
 
   const productById = useMemo(
@@ -41,7 +52,7 @@ export function useCart(products: Product[]) {
     setItems((prev) =>
       prev.some((item) => item.productId === productId)
         ? prev.map((item) =>
-            item.productId === productId ? { ...item, quantity: item.quantity + 1 } : item,
+            item.productId === productId ? { ...item, quantity: clampQuantity(item.quantity + 1) } : item,
           )
         : [...prev, { productId, quantity: 1 }],
     );
@@ -49,10 +60,11 @@ export function useCart(products: Product[]) {
 
   /** Una cantidad menor o igual a 0 quita el producto del carrito. */
   const setQuantity = useCallback((productId: string, quantity: number) => {
+    const safe = clampQuantity(quantity);
     setItems((prev) =>
-      quantity <= 0
+      safe <= 0
         ? prev.filter((item) => item.productId !== productId)
-        : prev.map((item) => (item.productId === productId ? { ...item, quantity } : item)),
+        : prev.map((item) => (item.productId === productId ? { ...item, quantity: safe } : item)),
     );
   }, []);
 

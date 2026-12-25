@@ -14,6 +14,7 @@ const escapeHtml = (value: string): string =>
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
 
+/** Los datos del cliente son texto libre: se limpian saltos de línea antes de usarlos en el asunto. */
 const oneLine = (value: string): string => value.replace(/\s+/g, ' ').trim();
 
 function adminUrl(): string | null {
@@ -28,8 +29,9 @@ export function buildOrderEmail(order: Order): { subject: string; text: string; 
   const pickup = order.delivery?.method === 'pickup';
   const km = order.delivery?.km != null ? ` · ${order.delivery.km} km` : '';
   const deliveryText = `${feeText(order.delivery)}${pickup ? '' : km}`;
-  const addressText = pickup ? 'Retira en el local' : `${customer.address}, ${customer.city}`;
-  const grand = order.delivery?.fee != null ? ` — con envío: ${formatMoney(order.total + order.delivery.fee)}` : '';
+  const addressText = pickup ? 'Retira en el local' : [customer.address, customer.city].filter(Boolean).join(', ');
+  const grand =
+    order.delivery?.fee != null ? ` — con envío: ${formatMoney(order.total + order.delivery.fee)}` : '';
   const units = order.items.reduce((sum, item) => sum + item.quantity, 0);
   const link = adminUrl();
   const lines = order.items.map((item) => {
@@ -42,12 +44,14 @@ export function buildOrderEmail(order: Order): { subject: string; text: string; 
   });
 
   const subject = `Nuevo pedido N° ${order.number} · ${formatMoney(order.total)} · ${oneLine(customer.name).slice(0, 60)}`;
+
   const text = [
     `Nuevo pedido N° ${order.number}`,
     '',
     `Cliente: ${customer.name}`,
     `Entrega: ${addressText}`,
-    deliveryText,
+    `${deliveryText}`,
+    order.delivery?.routeUrl ? `Ruta: ${order.delivery.routeUrl}` : '',
     customer.notes ? `Notas: ${customer.notes}` : '',
     '',
     'Productos:',
@@ -64,7 +68,7 @@ export function buildOrderEmail(order: Order): { subject: string; text: string; 
 <h2 style="margin:0 0 12px">Nuevo pedido N° ${order.number}</h2>
 <p style="margin:0 0 4px"><b>Cliente:</b> ${escapeHtml(customer.name)}</p>
 <p style="margin:0 0 4px"><b>Entrega:</b> ${escapeHtml(addressText)}</p>
-<p style="margin:0 0 4px">${escapeHtml(deliveryText)}</p>
+<p style="margin:0 0 4px">${escapeHtml(deliveryText)}${order.delivery?.routeUrl ? ` · <a href="${escapeHtml(order.delivery.routeUrl)}">Ver ruta</a>` : ''}</p>
 ${customer.notes ? `<p style="margin:0 0 4px"><b>Notas:</b> ${escapeHtml(customer.notes)}</p>` : ''}
 <p style="margin:16px 0 4px"><b>Productos</b></p>
 <ul style="margin:0 0 12px;padding-left:20px">${lines.map((line) => line.html).join('')}</ul>
@@ -76,10 +80,16 @@ ${link ? `<p style="margin:0"><a href="${escapeHtml(link)}">Ver y concretar en e
   return { subject, text, html };
 }
 
+/**
+ * Avisa por email que entró un pedido. Es opcional: sin RESEND_API_KEY y ORDER_NOTIFY_EMAIL no hace nada.
+ * Nunca lanza errores: si el email falla, el pedido igual queda guardado.
+ */
 export async function notifyNewOrder(order: Order): Promise<void> {
   const apiKey = process.env.RESEND_API_KEY?.trim();
-  const to = process.env.ORDER_NOTIFY_EMAIL?.split(',').map((address) => address.trim()).filter(Boolean);
-  if (!apiKey || !to?.length) return;
+  const to = process.env.ORDER_NOTIFY_EMAIL?.split(',')
+    .map((address) => address.trim())
+    .filter(Boolean);
+  if (!apiKey || !to || to.length === 0) return;
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
@@ -97,7 +107,9 @@ export async function notifyNewOrder(order: Order): Promise<void> {
       }),
       signal: controller.signal,
     });
-    if (!response.ok) console.error(`No se pudo enviar el aviso del pedido ${order.number}: respuesta ${response.status}.`);
+    if (!response.ok) {
+      console.error(`No se pudo enviar el aviso del pedido ${order.number}: respuesta ${response.status}.`);
+    }
   } catch (error) {
     const reason = error instanceof Error ? error.name : 'error desconocido';
     console.error(`No se pudo enviar el aviso del pedido ${order.number}: ${reason}.`);

@@ -20,7 +20,14 @@ export function createApp(config: Config, store: DataStore, catalog: CatalogRepo
     next();
   });
 
-  app.use(express.json({ limit: '4mb' }));
+  app.use('/api', (_req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+  });
+
+  // Restaurar un respaldo manda todos los datos juntos; el resto de las solicitudes son chicas.
+  app.use('/api/admin/backup/restore', express.json({ limit: '4mb' }));
+  app.use(express.json({ limit: '50kb' }));
 
   // Defensa extra contra CSRF: los cambios solo se aceptan desde el mismo origen del sitio.
   app.use('/api', (req: Request, _res: Response, next: NextFunction) => {
@@ -79,6 +86,10 @@ export function createApp(config: Config, store: DataStore, catalog: CatalogRepo
     }
     if (typeof error === 'object' && error !== null && (error as { type?: string }).type === 'entity.parse.failed') {
       res.status(400).json({ error: 'Solicitud inválida.' });
+      return;
+    }
+    if (typeof error === 'object' && error !== null && (error as { type?: string }).type === 'entity.too.large') {
+      res.status(413).json({ error: 'La solicitud es demasiado grande.' });
       return;
     }
     console.error(error);
