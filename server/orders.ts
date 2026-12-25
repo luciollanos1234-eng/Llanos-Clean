@@ -4,8 +4,9 @@ import { isIsoDate } from '../src/features/admin/lib/validation.js';
 import type { Product } from '../src/types';
 import type { Movement, Order, OrderCustomer, OrderStatus, ServerData } from '../src/features/admin/types';
 import { finalPrice } from '../src/lib/pricing.js';
-import type { DeliveryInfo, DeliveryMethod } from '../src/lib/shipping.js';
+import type { DeliveryInfo, DeliveryMethod, GeoPoint } from '../src/lib/shipping.js';
 import { HttpError } from './errors.js';
+import { readPoint } from './shipping.js';
 
 export interface OrderInput {
   customer: OrderCustomer;
@@ -14,6 +15,8 @@ export interface OrderInput {
   method: DeliveryMethod;
   /** Firma del cálculo de envío hecho en el checkout (opcional). */
   quoteToken?: string;
+  /** Punto que el cliente marcó en el mapa (opcional). */
+  point?: GeoPoint;
   delivery?: DeliveryInfo;
 }
 
@@ -77,6 +80,7 @@ export function parseOrderInput(raw: unknown, products: Product[]): OrderInput {
     customer,
     method,
     quoteToken: typeof rawDelivery.quoteToken === 'string' ? rawDelivery.quoteToken.slice(0, 2000) : undefined,
+    point: readPoint(rawDelivery.point) ?? undefined,
     items: [...quantities].map(([productId, quantity]) => ({ productId, quantity })),
   };
 }

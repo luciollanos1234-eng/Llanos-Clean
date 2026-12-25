@@ -55,3 +55,8 @@ La tarifa se edita desde **Administración > Configuración** y depende únicame
 
 ### Hoja de ruta
 Al calcular el envío el cliente ve la hoja de ruta (desde el local hasta su dirección): distancia, tiempo estimado, trazado, pasos y botones "Abrir en Google Maps" e "Imprimir / guardar PDF". El link a la ruta también llega en el mensaje de WhatsApp, en el email y en el panel de admin (pedido → "Ver ruta en Google Maps"). Es la misma consulta que mide la distancia: no usa cuota extra.
+
+### Mapa satelital y ubicación manual
+Si el mapa no encuentra la dirección (barrios, manzanas, calles sin cargar), el cliente marca su casa en un mapa satelital y el envío se calcula hasta ese punto; el pedido queda señalado en el panel para que verifiques que coincida con la dirección escrita. Cada pedido con envío tiene **Ver hoja de ruta** en Administración > Pedidos, con mapa, indicaciones, productos y total a cobrar para imprimir.
+
+Las direcciones se buscan en dos servicios de HeiGIT con la misma `ORS_API_KEY` (`server/geocode.ts`). Las imágenes satelitales son de Esri World Imagery: revisá sus condiciones de uso comercial.
