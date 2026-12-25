@@ -5,7 +5,7 @@
  * devuelve status 'unavailable' y la tienda muestra "envío a coordinar".
  */
 import { buildRouteUrl, type GeoPoint, type RouteSheet } from '../src/lib/shipping.js';
-import { geocode } from './geocode.js';
+import { geocode, nearestAddress } from './geocode.js';
 import { MapError, postJson } from './heigit.js';
 
 const MAX_PATH_POINTS = 120;
@@ -20,6 +20,8 @@ export type QuoteResult =
       point: GeoPoint;
       /** El cliente lo marcó en el mapa. */
       pinned?: boolean;
+      /** Calle más cercana al punto marcado, para completar la dirección. */
+      nearest?: { address: string; city: string };
       /** Se encontró la calle pero no la altura. */
       approximate?: boolean;
     }
@@ -131,10 +133,19 @@ export function quoteShipping(address: string, city = ''): Promise<QuoteResult> 
 
 /** Calcula el envío hasta un punto marcado en el mapa. */
 export function quotePoint(point: GeoPoint): Promise<QuoteResult> {
-  return quote(pointKey(point), async () => ({ point, label: 'Ubicación marcada en el mapa', pinned: true }));
+  return quote(pointKey(point), async (key) => {
+    const nearest = await nearestAddress(point, key);
+    const place = nearest ? [nearest.address, nearest.city].filter(Boolean).join(', ') : '';
+    return {
+      point,
+      label: place ? `Cerca de ${place}` : 'Ubicación marcada en el mapa',
+      pinned: true,
+      ...(nearest ? { nearest } : {}),
+    };
+  });
 }
 
-type Target = { point: GeoPoint; label: string; pinned?: boolean; approximate?: boolean };
+type Target = { point: GeoPoint; label: string; pinned?: boolean; approximate?: boolean; nearest?: { address: string; city: string } };
 
 async function quote(
   cacheKey: string,
@@ -159,6 +170,7 @@ async function quote(
       label: target.label,
       point: target.point,
       ...(target.pinned ? { pinned: true } : {}),
+      ...(target.nearest ? { nearest: target.nearest } : {}),
       ...(target.approximate ? { approximate: true } : {}),
       route: {
         steps: parsed.steps,

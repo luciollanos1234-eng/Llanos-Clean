@@ -190,6 +190,34 @@ async function searchPhoton(query: string, key: string, origin?: GeoPoint): Prom
   });
 }
 
+/** A más distancia que esto, la calle encontrada ya no describe dónde está el punto. */
+const MAX_NEAREST_KM = 0.15;
+
+/** Calle más cercana a un punto. Es solo una ayuda: ante cualquier falla devuelve null. */
+export async function nearestAddress(point: GeoPoint, key: string): Promise<{ address: string; city: string } | null> {
+  try {
+    const data = (await getJson(
+      '/photon/v1/reverse',
+      { lat: String(point.lat), lon: String(point.lon), limit: '5' },
+      key,
+    )) as FeatureCollection | null;
+    for (const { geometry, properties = {} } of data?.features ?? []) {
+      const [lon, lat] = geometry?.coordinates ?? [];
+      const street = text(properties.street) || (properties.type === 'street' ? text(properties.name) : '');
+      if (!street || !isNum(lon) || !isNum(lat)) continue;
+      // El punto de una calle es su centro y puede quedar lejos aunque pase por la puerta.
+      if (properties.type !== 'street' && distanceKm(point, { lat, lon }) > MAX_NEAREST_KM) continue;
+      return {
+        address: [street, text(properties.housenumber)].filter(Boolean).join(' ').slice(0, 200),
+        city: text(properties.city).slice(0, 100),
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 /** Busca una dirección. Devuelve null si no hay coincidencia y lanza si el servicio no respondió. */
 export async function geocode(
   address: string,

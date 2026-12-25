@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { formatMoney } from '@/lib/format';
+import { getCurrentLocation, PRECISE_METERS } from '@/lib/geolocation';
 import { fetchShippingQuote, submitOrder, type ShippingQuote } from '@/lib/ordersApi';
 import { feeText, shippingFee, type DeliveryInfo, type DeliveryMethod, type GeoPoint } from '@/lib/shipping';
 import { buildOrderMessage, buildWhatsAppUrl } from '@/lib/whatsapp';
@@ -33,6 +34,10 @@ export function CheckoutForm({ lines, totalUnits, total, onOrderSent }: Checkout
   const [quote, setQuote] = useState<ShippingQuote | null>(null);
   const [quoting, setQuoting] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [locating, setLocating] = useState(false);
+  const [locationNotice, setLocationNotice] = useState<string | null>(null);
+  /** Ubicación del dispositivo poco precisa: se muestra en el mapa para confirmarla. */
+  const [roughPoint, setRoughPoint] = useState<GeoPoint | null>(null);
   /** Número del último cálculo pedido: descarta respuestas viejas si la dirección cambió. */
   const quoteRequest = useRef(0);
 
@@ -73,6 +78,32 @@ export function CheckoutForm({ lines, totalUnits, total, onOrderSent }: Checkout
     setQuoting(false);
     // Si no se encontró, el mapa se abre solo para que pueda marcar su casa.
     setPickerOpen(result.status === 'not_found');
+    setRoughPoint(null);
+    setLocationNotice(null);
+    // Con el punto marcado se completa la calle más cercana, si el cliente no escribió nada.
+    const { nearest } = result;
+    if (point && nearest) {
+      setCustomer((prev) => (prev.address.trim() ? prev : { ...prev, address: nearest.address, city: nearest.city }));
+    }
+  };
+
+  const locateCustomer = async () => {
+    setLocating(true);
+    setLocationNotice(null);
+    const location = await getCurrentLocation();
+    setLocating(false);
+    if (!location.ok) {
+      setLocationNotice(location.message);
+      setPickerOpen(true);
+      return;
+    }
+    if (location.accuracy > PRECISE_METERS) {
+      setRoughPoint(location.point);
+      setPickerOpen(true);
+      setLocationNotice('Tu ubicación es aproximada: ajustá el marcador rojo sobre tu casa y confirmala.');
+      return;
+    }
+    await calculate(location.point);
   };
 
   const missing: string[] = [];
@@ -211,6 +242,16 @@ export function CheckoutForm({ lines, totalUnits, total, onOrderSent }: Checkout
 
       {shipping && (
         <>
+          <button
+            type="button"
+            onClick={() => void locateCustomer()}
+            disabled={locating || quoting}
+            className="min-h-11 rounded-[10px] bg-brand px-3 text-sm font-semibold text-white hover:bg-brand-dark disabled:bg-wa-off"
+          >
+            {locating ? 'Buscando tu ubicación…' : 'Usar mi ubicación actual'}
+          </button>
+          {locationNotice && <p role="status" className="text-sm font-medium">{locationNotice}</p>}
+
           <label htmlFor="customer-address" className="text-sm font-semibold">
             Dirección de envío (calle, número, piso)
           </label>
@@ -260,6 +301,7 @@ export function CheckoutForm({ lines, totalUnits, total, onOrderSent }: Checkout
                   {feeText(delivery)}.
                   {quote.approximate &&
                     ' Encontramos la calle pero no la altura exacta: corregí la ubicación en el mapa para un precio justo.'}
+                  {quote.pinned && ' Completá arriba la dirección con número, piso o una referencia para el repartidor.'}
                 </>
               )}
               {quote.status === 'not_found' && 'No encontramos esa dirección. Marcá tu casa en el mapa y calculamos el envío.'}
@@ -268,8 +310,9 @@ export function CheckoutForm({ lines, totalUnits, total, onOrderSent }: Checkout
           )}
           {pickerOpen && (
             <LocationPicker
+              key={roughPoint ? `${roughPoint.lat},${roughPoint.lon}` : 'mapa'}
               origin={origin}
-              initial={quote?.point ?? null}
+              initial={roughPoint ?? quote?.point ?? null}
               busy={quoting}
               onConfirm={(point) => void calculate(point)}
               onClose={() => setPickerOpen(false)}
