@@ -114,6 +114,7 @@ export interface Order {
   status: OrderStatus;
   customer: OrderCustomer;
   items: OrderItem[];
+  /** Total de productos (sin envío): es lo que cuenta para la contabilidad. */
   total: number;
   /** Los pedidos históricos no tienen datos de entrega. */
   delivery?: DeliveryInfo;

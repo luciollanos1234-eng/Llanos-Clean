@@ -31,6 +31,16 @@ Recomendado: imagen cuadrada, fondo claro y menos de 300 KB. Sin foto, la tarjet
 
 `index.html` incluye el script de Vercel Web Analytics (sin dependencias). Activalo en Vercel > Analytics; mientras no esté activado no hace nada.
 
+## Avisos de pedidos por email
+
+Cada pedido nuevo puede avisarte por email, aunque el panel esté cerrado. Usa [Resend](https://resend.com) (plan gratis) y no agrega dependencias.
+
+1. Creá una cuenta en Resend y generá una API key.
+2. En Vercel > Settings > Environment Variables cargá `RESEND_API_KEY` y `ORDER_NOTIFY_EMAIL` (el email donde querés recibir los avisos; con la cuenta gratis debe ser el email con el que te registraste en Resend). Después volvé a desplegar.
+3. Hacé un pedido de prueba: el email llega con el detalle y el link al panel.
+
+Sin esas variables no se envía nada. Si el email falla, el pedido igual se guarda y aparece en el panel.
+
 ## Retiro y cálculo de envío
 
 En el checkout el cliente puede elegir envío a domicilio o retiro en el local. El envío calcula la distancia por calle con OpenRouteService; el servidor vuelve a calcularla al registrar el pedido. La clave nunca se envía al navegador.
@@ -42,3 +52,6 @@ En el checkout el cliente puede elegir envío a domicilio o retiro en el local. 
 No pegues la clave en el repositorio ni uses un nombre `VITE_` para esa variable. Si no está configurada o el servicio no responde, los pedidos siguen funcionando y el envío queda a coordinar.
 
 La tarifa se edita desde **Administración > Configuración** y depende únicamente de los kilómetros calculados: por defecto, no se cobra por debajo de 2 km y desde esa distancia cuesta $1.000 por kilómetro total (2 km = $2.000). Se puede cotizar cualquier distancia que OpenRouteService pueda ubicar y para la que encuentre una ruta; el checkout y el servidor calculan el mismo importe.
+
+### Hoja de ruta
+Al calcular el envío el cliente ve la hoja de ruta (desde el local hasta su dirección): distancia, tiempo estimado, trazado, pasos y botones "Abrir en Google Maps" e "Imprimir / guardar PDF". El link a la ruta también llega en el mensaje de WhatsApp, en el email y en el panel de admin (pedido → "Ver ruta en Google Maps"). Es la misma consulta que mide la distancia: no usa cuota extra.

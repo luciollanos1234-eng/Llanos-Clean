@@ -36,7 +36,7 @@ export function CartSection({ lines, totalUnits, total, onQuantityChange, onRemo
 
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <span className="text-[15px] text-strong">
-              {totalUnits} unidades · Envío a coordinar por WhatsApp
+              {totalUnits} unidades · Elegí envío o retiro al finalizar
             </span>
             <span className="font-display text-[28px] font-bold">Total: {formatMoney(total)}</span>
           </div>

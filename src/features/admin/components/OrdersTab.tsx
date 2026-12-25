@@ -63,12 +63,25 @@ function OrderCard({ order, productById, onSetStatus }: OrderCardProps) {
           <span className="text-sm text-strong">
             {order.delivery?.method === 'pickup'
               ? 'Retira en el local'
-              : `${order.customer.address}, ${order.customer.city}`}
+              : [order.customer.address, order.customer.city].filter(Boolean).join(', ')}
           </span>
           <span className="text-sm text-muted">
             {feeText(order.delivery)}
             {order.delivery?.method === 'shipping' && order.delivery.km != null && ` · ${order.delivery.km} km`}
           </span>
+          {order.delivery?.method !== 'pickup' && (
+            <a
+              href={
+                order.delivery?.routeUrl ??
+                `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent([order.customer.address, order.customer.city].filter(Boolean).join(', '))}`
+              }
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-sm font-semibold text-brand-dark underline dark:text-teal-200"
+            >
+              Ver ruta en Google Maps
+            </a>
+          )}
           {order.customer.notes && <span className="text-sm text-muted">Notas: {order.customer.notes}</span>}
         </div>
         <span className={`rounded-full px-3 py-1 text-xs font-semibold ${STATUS_CLASS[order.status]}`}>
@@ -95,7 +108,14 @@ function OrderCard({ order, productById, onSetStatus }: OrderCardProps) {
       </ul>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <span className="font-display text-xl font-bold">Total productos: {formatMoney(order.total)}</span>
+        <span className="font-display text-xl font-bold">
+          Total productos: {formatMoney(order.total)}
+          {order.delivery?.fee != null && order.delivery.fee > 0 && (
+            <span className="block text-sm font-semibold text-muted">
+              + envío {formatMoney(order.delivery.fee)} = {formatMoney(order.total + order.delivery.fee)} a cobrar
+            </span>
+          )}
+        </span>
 
         <div className="flex flex-wrap items-end gap-3">
           {order.status === 'pending' && (
