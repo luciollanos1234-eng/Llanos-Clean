@@ -83,8 +83,8 @@ async function startApi(t: TestContext, { conflicts = 0 } = {}) {
     const url = String(input);
     if (!url.startsWith('https://')) return realFetch(input, init);
     mapCalls.push({ url, init });
-    assert.ok(url.startsWith('https://api.openrouteservice.org/'), `Llamada externa inesperada: ${url}`);
-    return url.includes('/geocode/')
+    assert.ok(url.startsWith('https://api.heigit.org/'), `Llamada externa inesperada: ${url}`);
+    return url.includes('/pelias/v1/search')
       ? Response.json({ features: [{ geometry: { coordinates: [-65.22, -26.83] }, properties: { label: 'San Martín 500, Tucumán' } }] })
       : Response.json(ROUTE);
   }) as typeof fetch;
