@@ -71,7 +71,9 @@ function parseOrder(raw: unknown, productIds: ReadonlySet<string>): Order {
       !['pickup', 'shipping'].includes(String(raw.delivery.method)) ||
       (raw.delivery.km !== null && (typeof raw.delivery.km !== 'number' || !Number.isFinite(raw.delivery.km) || raw.delivery.km < 0)) ||
       (raw.delivery.fee !== null && !isMoney(raw.delivery.fee)) ||
-      (raw.delivery.resolvedAddress !== undefined && !isText(raw.delivery.resolvedAddress, 300))
+      (raw.delivery.resolvedAddress !== undefined && !isText(raw.delivery.resolvedAddress, 300)) ||
+      (raw.delivery.routeUrl !== undefined &&
+        (!isText(raw.delivery.routeUrl, 500) || !raw.delivery.routeUrl.startsWith('https://www.google.com/maps/')))
     ) {
       throw new HttpError(400, 'El respaldo contiene datos de entrega inválidos.');
     }

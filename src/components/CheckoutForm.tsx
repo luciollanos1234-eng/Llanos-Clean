@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { formatMoney } from '@/lib/format';
 import { fetchShippingQuote, submitOrder, type ShippingQuote } from '@/lib/ordersApi';
 import { feeText, shippingFee, type DeliveryInfo, type DeliveryMethod } from '@/lib/shipping';
 import { buildOrderMessage, buildWhatsAppUrl } from '@/lib/whatsapp';
 import type { CartLine, CustomerData } from '@/types';
+import { RouteSheetView } from './RouteSheetView';
 import { useStoreSettings } from '@/hooks/StoreSettingsProvider';
 
 interface CheckoutFormProps {
@@ -30,10 +31,16 @@ export function CheckoutForm({ lines, totalUnits, total, onOrderSent }: Checkout
   const [method, setMethod] = useState<DeliveryMethod>('shipping');
   const [quote, setQuote] = useState<ShippingQuote | null>(null);
   const [quoting, setQuoting] = useState(false);
+  /** Número del último cálculo pedido: descarta respuestas viejas si la dirección cambió. */
+  const quoteRequest = useRef(0);
 
   const update = (field: keyof CustomerData) => (value: string) => {
     setCustomer((prev) => ({ ...prev, [field]: value }));
-    if (field === 'address' || field === 'city') setQuote(null);
+    if (field === 'address' || field === 'city') {
+      quoteRequest.current += 1;
+      setQuote(null);
+      setQuoting(false);
+    }
   };
 
   const shipping = method === 'shipping';
@@ -42,8 +49,9 @@ export function CheckoutForm({ lines, totalUnits, total, onOrderSent }: Checkout
     ? {
         method,
         km: quoteKm,
-      fee: shippingFee(quoteKm, shippingSettings),
+        fee: shippingFee(quoteKm, shippingSettings),
         resolvedAddress: quote?.status === 'ok' ? quote.label : undefined,
+        routeUrl: quote?.status === 'ok' ? quote.route?.routeUrl : undefined,
       }
     : { method, km: null, fee: 0 };
 
@@ -52,8 +60,11 @@ export function CheckoutForm({ lines, totalUnits, total, onOrderSent }: Checkout
       setTried(true);
       return;
     }
+    const request = (quoteRequest.current += 1);
     setQuoting(true);
-    setQuote(await fetchShippingQuote(customer.address.trim(), customer.city.trim()));
+    const result = await fetchShippingQuote(customer.address.trim(), customer.city.trim());
+    if (request !== quoteRequest.current) return;
+    setQuote(result);
     setQuoting(false);
   };
 
@@ -81,8 +92,14 @@ export function CheckoutForm({ lines, totalUnits, total, onOrderSent }: Checkout
       ...customer,
       name: `${firstName.trim()} ${lastName.trim()}`.trim(),
     };
-    const submitted = await submitOrder(checkoutCustomer, lines, method);
+    const submitted = await submitOrder(
+      checkoutCustomer,
+      lines,
+      method,
+      shipping && quote?.status === 'ok' ? quote.token : undefined,
+    );
     const orderNumber = submitted.number;
+    // Se usa lo que confirmó el servidor (km y precio recalculados allá).
     const finalDelivery = submitted.delivery ?? delivery;
     const message = buildOrderMessage({
       customer: checkoutCustomer,
@@ -171,21 +188,6 @@ export function CheckoutForm({ lines, totalUnits, total, onOrderSent }: Checkout
         className={`h-12 ${fieldClass}`}
       />
 
-      <dl className="flex flex-col gap-1 text-sm">
-        <div className="flex justify-between">
-          <dt>Productos</dt>
-          <dd>{formatMoney(total)}</dd>
-        </div>
-        <div className="flex justify-between">
-          <dt>{shipping ? 'Envío' : 'Retiro'}</dt>
-          <dd>{shipping ? feeText(delivery).replace('Envío: ', '') : 'Sin costo'}</dd>
-        </div>
-        <div className="flex justify-between font-display text-lg font-bold">
-          <dt>Total</dt>
-          <dd>{delivery.fee === null ? `${formatMoney(total)} + envío` : formatMoney(total + delivery.fee)}</dd>
-        </div>
-      </dl>
-
       <label htmlFor="customer-last-name" className="text-sm font-semibold">
         Apellido
       </label>
@@ -257,6 +259,33 @@ export function CheckoutForm({ lines, totalUnits, total, onOrderSent }: Checkout
         onChange={(event) => update('notes')(event.target.value)}
         className={`resize-y py-3 ${fieldClass}`}
       />
+
+      {shipping && quote?.status === 'ok' && quote.route && quote.km !== undefined && (
+        <RouteSheetView
+          route={quote.route}
+          km={quote.km}
+          storeName={store.name}
+          originLabel={`${store.name} · ${store.address}`}
+          destinationLabel={quote.label ?? customer.address}
+          feeLabel={feeText(delivery)}
+          productsTotal={total}
+        />
+      )}
+
+      <dl className="flex flex-col gap-1 text-sm">
+        <div className="flex justify-between">
+          <dt>Productos</dt>
+          <dd>{formatMoney(total)}</dd>
+        </div>
+        <div className="flex justify-between">
+          <dt>{shipping ? 'Envío' : 'Retiro'}</dt>
+          <dd>{shipping ? feeText(delivery).replace('Envío: ', '') : 'Sin costo'}</dd>
+        </div>
+        <div className="flex justify-between font-display text-lg font-bold">
+          <dt>Total</dt>
+          <dd>{delivery.fee === null ? `${formatMoney(total)} + envío` : formatMoney(total + delivery.fee)}</dd>
+        </div>
+      </dl>
 
       <button
         type="button"

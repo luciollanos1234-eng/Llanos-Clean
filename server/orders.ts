@@ -10,7 +10,10 @@ import { HttpError } from './errors.js';
 export interface OrderInput {
   customer: OrderCustomer;
   items: { productId: string; quantity: number }[];
+  /** Lo que eligió el cliente; el servidor completa km y precio. */
   method: DeliveryMethod;
+  /** Firma del cálculo de envío hecho en el checkout (opcional). */
+  quoteToken?: string;
   delivery?: DeliveryInfo;
 }
 
@@ -73,6 +76,7 @@ export function parseOrderInput(raw: unknown, products: Product[]): OrderInput {
   return {
     customer,
     method,
+    quoteToken: typeof rawDelivery.quoteToken === 'string' ? rawDelivery.quoteToken.slice(0, 2000) : undefined,
     items: [...quantities].map(([productId, quantity]) => ({ productId, quantity })),
   };
 }

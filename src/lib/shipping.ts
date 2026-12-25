@@ -8,7 +8,26 @@ export interface DeliveryInfo {
   method: DeliveryMethod;
   km: number | null;
   fee: number | null;
+  /** Dirección tal como la entendió el mapa, para que el cliente la confirme. */
   resolvedAddress?: string;
+  /** Link de Google Maps con la ruta local → dirección (solo envíos calculados). */
+  routeUrl?: string;
+}
+
+/** Un paso de la hoja de ruta. */
+export interface RouteStep {
+  instruction: string;
+  /** Distancia del tramo en metros. */
+  meters: number;
+}
+
+/** Hoja de ruta desde el local hasta la dirección de entrega. */
+export interface RouteSheet {
+  steps: RouteStep[];
+  /** Trazado simplificado [lon, lat] para dibujarlo. */
+  path: [number, number][];
+  minutes: number | null;
+  routeUrl: string;
 }
 
 export function shippingFee(

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Router, type NextFunction, type Request, type RequestHandler, type Response } from 'express';
 import { computeAccounting } from '../src/features/admin/lib/accounting.js';
 import { isIsoDate, parseNewMovement } from '../src/features/admin/lib/validation.js';
-import type { Movement, OrderStatus } from '../src/features/admin/types';
+import type { Movement, Order, OrderStatus } from '../src/features/admin/types';
 import { clientIp, createLimiter, type Auth } from './auth.js';
 import { parseCategoryDraft, parseProductDraft } from './catalog.js';
 import type { CatalogRepository } from './catalog';
@@ -11,7 +11,7 @@ import { HttpError } from './errors.js';
 import { changeOrderStatus, createOrder, ORDER_STATUSES, parseOrderInput } from './orders.js';
 import { notifyNewOrder } from './notify.js';
 import { shippingFee, type DeliveryInfo } from '../src/lib/shipping.js';
-import { quoteShipping } from './shipping.js';
+import { quoteKey, quoteShipping } from './shipping.js';
 import { parseShippingSettings, parseStoreProfile } from './settings.js';
 import { parseAdminBackup } from './backup.js';
 
@@ -56,7 +56,17 @@ export function createRouter(store: DataStore, catalog: CatalogRepository, auth:
       const cityText = typeof city === 'string' ? city.trim() : '';
       if (address.length > 200 || cityText.length > 100) throw new HttpError(400, 'Dirección demasiado larga.');
       quoteLimiter.record(ip);
-      res.json(await quoteShipping(address.trim(), cityText));
+      const quote = await quoteShipping(address.trim(), cityText);
+      if (quote.status !== 'ok') {
+        res.json(quote);
+        return;
+      }
+      // Firma el resultado: al enviar el pedido el servidor lo reutiliza sin volver a consultar el mapa.
+      const token = auth.signData(
+        { k: quoteKey(address.trim(), cityText), km: quote.km, label: quote.label, url: quote.route.routeUrl },
+        60 * 60_000,
+      );
+      res.json({ ...quote, token });
     }),
   );
 
@@ -70,19 +80,41 @@ export function createRouter(store: DataStore, catalog: CatalogRepository, auth:
       orderLimiter.record(ip);
       if (input.method === 'shipping') {
         const shippingSettings = store.get().settings.shipping;
-        const quote = await quoteShipping(input.customer.address, input.customer.city);
-        const km = quote.status === 'ok' ? quote.km : null;
-        const delivery: DeliveryInfo = {
-          method: 'shipping',
-          km,
-          fee: quote.status === 'ok' ? shippingFee(km, shippingSettings) : null,
-          ...(quote.status === 'ok' ? { resolvedAddress: quote.label } : {}),
-        };
-        input.delivery = delivery;
+        const signed = auth.readSignedData(input.quoteToken);
+        if (signed && signed.k === quoteKey(input.customer.address, input.customer.city) && typeof signed.km === 'number') {
+          // Cálculo del checkout firmado por este servidor y todavía vigente: no hace falta repetirlo.
+          input.delivery = {
+            method: 'shipping',
+            km: signed.km,
+            fee: shippingFee(signed.km, shippingSettings),
+            ...(typeof signed.label === 'string' ? { resolvedAddress: signed.label } : {}),
+            ...(typeof signed.url === 'string' ? { routeUrl: signed.url } : {}),
+          };
+        } else {
+          const quote = await quoteShipping(input.customer.address, input.customer.city);
+          const km = quote.status === 'ok' ? quote.km : null;
+          const delivery: DeliveryInfo = {
+            method: 'shipping',
+            km,
+            fee: shippingFee(km, shippingSettings),
+            ...(quote.status === 'ok' ? { resolvedAddress: quote.label, routeUrl: quote.route.routeUrl } : {}),
+          };
+          input.delivery = delivery;
+        }
       } else {
         input.delivery = { method: 'pickup', km: null, fee: 0 };
       }
-      const order = await store.update((data) => createOrder(data, input, catalog.get().products));
+      // Si otro pedido o un cambio del panel se guardó al mismo tiempo, se reintenta con los datos frescos.
+      let order: Order | undefined;
+      for (let attempt = 0; !order; attempt += 1) {
+        try {
+          order = await store.update((data) => createOrder(data, input, catalog.get().products));
+        } catch (error) {
+          if (!(error instanceof HttpError && error.status === 409) || attempt >= 2) throw error;
+          await store.refresh();
+        }
+      }
+      // En Vercel la función se congela al responder, por eso se espera el aviso (máx. 4 s, nunca falla).
       await notifyNewOrder(order);
       res.status(201).json({ number: order.number, delivery: order.delivery });
     }),
