@@ -24,7 +24,7 @@ const ROUTE = {
 const passwordHash = hashAdminPassword('test-password-123');
 
 /** Levanta la API en memoria y reemplaza OpenRouteService por respuestas fijas. */
-async function startApi(t: TestContext, { conflicts = 0 } = {}) {
+async function startApi(t: TestContext, { conflicts = 0, layer = 'address', mapFailures = 0, mapStatus = 503 } = {}) {
   let saved: ServerData = emptyServerData();
   let pendingConflicts = conflicts;
   const catalogData: ProductCatalog = {
@@ -78,14 +78,19 @@ async function startApi(t: TestContext, { conflicts = 0 } = {}) {
   const base = `http://127.0.0.1:${address.port}`;
 
   const realFetch = globalThis.fetch;
+  let failuresLeft = mapFailures;
   const mapCalls: { url: string; init?: RequestInit }[] = [];
   globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input);
     if (!url.startsWith('https://')) return realFetch(input, init);
     mapCalls.push({ url, init });
     assert.ok(url.startsWith('https://api.heigit.org/'), `Llamada externa inesperada: ${url}`);
+    if (failuresLeft > 0) {
+      failuresLeft -= 1;
+      return new Response('', { status: mapStatus });
+    }
     return url.includes('/pelias/v1/search')
-      ? Response.json({ features: [{ geometry: { coordinates: [-65.22, -26.83] }, properties: { label: 'San Martín 500, Tucumán' } }] })
+      ? Response.json({ features: [{ geometry: { coordinates: [-65.22, -26.83] }, properties: { label: 'San Martín 500, Tucumán', layer } }] })
       : Response.json(ROUTE);
   }) as typeof fetch;
   const previousEnv = { ...process.env };
@@ -144,6 +149,28 @@ test('quotes a route in Spanish and reuses the signed quote for the order', asyn
   assert.equal(order.total, 5000);
   assert.equal(order.delivery?.fee, 4200);
   assert.equal(order.delivery?.routeUrl, quote.route.routeUrl);
+});
+
+test('does not charge for an address the map can only place in a city', async (t) => {
+  const api = await startApi(t, { layer: 'locality' });
+  const quote = await (await api.send('POST', '/api/shipping/quote', { address: 'Inventada 99999' })).json();
+  assert.deepEqual(quote, { status: 'not_found' });
+  await api.send('POST', '/api/orders', orderBody('Inventada 99999'));
+  assert.equal(api.saved().orders[0].delivery?.fee, null);
+});
+
+test('retries the map once after a server failure', async (t) => {
+  const api = await startApi(t, { mapFailures: 1 });
+  const quote = (await (await api.send('POST', '/api/shipping/quote', { address: 'Reintento 100' })).json()) as { status: string };
+  assert.equal(quote.status, 'ok');
+  assert.equal(api.mapCalls.length, 3);
+});
+
+test('does not retry when the map rejects the key', async (t) => {
+  const api = await startApi(t, { mapFailures: 1, mapStatus: 403 });
+  const quote = (await (await api.send('POST', '/api/shipping/quote', { address: 'Rechazo 100' })).json()) as { status: string };
+  assert.equal(quote.status, 'unavailable');
+  assert.equal(api.mapCalls.length, 1);
 });
 
 test('ignores quotes that are forged or belong to another address', async (t) => {

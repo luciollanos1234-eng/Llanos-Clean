@@ -23,12 +23,29 @@ interface Point {
 const cache = new Map<string, QuoteResult>();
 let originCache: Point | null = null;
 
+/** Error con el código HTTP del mapa; nunca incluye la URL porque lleva la clave. */
+class MapError extends Error {
+  constructor(readonly status: number) {
+    super(`respuesta ${status}`);
+  }
+}
+
+/** Un reintento ante demoras, cortes o errores del servicio; los 4xx (clave, cuota) no se repiten. */
 async function requestJson(url: string, init: RequestInit = {}): Promise<unknown> {
+  try {
+    return await requestOnce(url, init);
+  } catch (error) {
+    if (error instanceof MapError && error.status < 500) throw error;
+    return requestOnce(url, init);
+  }
+}
+
+async function requestOnce(url: string, init: RequestInit): Promise<unknown> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
     const response = await fetch(url, { ...init, signal: controller.signal });
-    if (!response.ok) throw new Error(`ORS ${response.status}`);
+    if (!response.ok) throw new MapError(response.status);
     return await response.json();
   } finally {
     clearTimeout(timer);
@@ -56,6 +73,11 @@ const getRoute = (origin: Point, dest: Point, key: string): Promise<unknown> =>
 
 const isNum = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 
+/** Resultados que son una zona y no una calle: usarlos mediría la distancia hasta el centro de la ciudad. */
+const AREA_LAYERS = new Set([
+  'neighbourhood', 'borough', 'localadmin', 'locality', 'county', 'macrocounty', 'region', 'macroregion', 'country', 'coarse', 'postalcode',
+]);
+
 async function geocode(text: string, key: string, focus?: Point): Promise<{ point: Point; label: string } | null> {
   const params: Record<string, string> = { text, size: '1' };
   if (focus) {
@@ -63,11 +85,12 @@ async function geocode(text: string, key: string, focus?: Point): Promise<{ poin
     params['focus.point.lat'] = String(focus.lat);
   }
   const data = (await getJson('/pelias/v1/search', params, key)) as {
-    features?: { geometry?: { coordinates?: unknown[] }; properties?: { label?: unknown } }[];
+    features?: { geometry?: { coordinates?: unknown[] }; properties?: { label?: unknown; layer?: unknown } }[];
   };
   const feature = data.features?.[0];
   const [lon, lat] = feature?.geometry?.coordinates ?? [];
   if (!feature || !isNum(lon) || !isNum(lat)) return null;
+  if (AREA_LAYERS.has(String(feature.properties?.layer))) return null;
   const label = typeof feature.properties?.label === 'string' ? feature.properties.label : text;
   return { point: { lon, lat }, label };
 }
@@ -179,7 +202,9 @@ export async function quoteShipping(address: string, city = ''): Promise<QuoteRe
         routeUrl: buildRouteUrl(origin, target.point),
       },
     });
-  } catch {
+  } catch (error) {
+    const reason = error instanceof MapError ? error.message : error instanceof Error ? error.name : 'error desconocido';
+    console.error(`No se pudo calcular el envío: ${reason}.`);
     return { status: 'unavailable' };
   }
 }
