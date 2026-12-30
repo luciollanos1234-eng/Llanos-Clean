@@ -28,6 +28,8 @@ const passwordHash = hashAdminPassword('test-password-123');
 /** Levanta la API en memoria y reemplaza OpenRouteService por respuestas fijas. */
 async function startApi(t: TestContext, { conflicts = 0, layer = 'address', mapFailures = 0, mapStatus = 503 } = {}) {
   let saved: ServerData = emptyServerData();
+  // Tarifa propia: los valores iniciales de la tienda se pueden cambiar sin romper los tests.
+  saved.settings.shipping = { chargeFromKm: 2, pricePerKm: 1000, freeFromAmount: 0 };
   let pendingConflicts = conflicts;
   const catalogData: ProductCatalog = {
     categories: [{ id: 'cat', label: 'Prueba', color: 'teal' }],
@@ -97,7 +99,7 @@ async function startApi(t: TestContext, { conflicts = 0, layer = 'address', mapF
     if (url.includes('/photon/')) return Response.json({ features: [] });
     if (!url.includes('/pelias/')) return Response.json(ROUTE);
     // El buscador simulado "conoce" cualquier calle que se le pida.
-    const [, street, housenumber] = /^(.*?) (\d+)$/.exec(new URL(url).searchParams.get('text') ?? '') ?? [];
+    const [, street, housenumber] = /^(.*?) (\d+)(?:,.*)?$/.exec(new URL(url).searchParams.get('text') ?? '') ?? [];
     return Response.json({
       features: street
         ? [{ geometry: { coordinates: [-65.22, -26.83] }, properties: { label: `${street} ${housenumber}, Tucumán`, street, housenumber, layer } }]
@@ -333,4 +335,90 @@ test('gives the admin the route sheet of an order, and only to the admin', async
 test('shows links saved by older orders in satellite view', () => {
   const old = 'https://www.google.com/maps/dir/?api=1&origin=-26.8%2C-65.2&destination=-26.83%2C-65.22&travelmode=driving';
   assert.equal(toSatelliteUrl(old), 'https://www.google.com/maps/dir/-26.8%2C-65.2/-26.83%2C-65.22/data=!3m1!1e3!4m2!4m1!3e0');
+});
+
+test('saves one WhatsApp number per province and publishes it to the store', async (t) => {
+  const api = await startApi(t);
+  const cookie = await api.login();
+  const save = (provinceContacts: unknown) => api.send('PATCH', '/api/admin/settings', { store: { provinceContacts } }, cookie);
+  const cordoba = { province: 'Córdoba', whatsappNumber: '+54 9 351 555-1234' };
+  assert.equal((await save([{ ...cordoba, province: 'Narnia' }])).status, 400);
+  assert.equal((await save([{ ...cordoba, whatsappNumber: '123' }])).status, 400);
+  assert.equal((await save([cordoba, cordoba])).status, 400);
+  assert.equal((await save([cordoba])).status, 200);
+  // Guardar otros datos de la tienda no borra los números.
+  assert.equal((await api.send('PATCH', '/api/admin/settings', { store: { name: 'Otra' } }, cookie)).status, 200);
+  const { store } = (await (await api.send('GET', '/api/store-settings')).json()) as { store: { provinceContacts: unknown } };
+  assert.deepEqual(store.provinceContacts, [{ province: 'Córdoba', whatsappNumber: '5493515551234' }]);
+});
+
+test('keeps the province of the order and signs the quote for that province only', async (t) => {
+  const api = await startApi(t);
+  const quote = (await (await api.send('POST', '/api/shipping/quote', { address: 'Colón 100', province: 'Córdoba' })).json()) as { token: string };
+  assert.ok(api.mapCalls.some((call) => new URL(call.url).searchParams.get('text') === 'Colón 100, Córdoba'));
+  assert.ok(quote.token);
+  const calls = api.mapCalls.length;
+  const order = (province: string) => {
+    const body = orderBody('Colón 100', quote.token);
+    return api.send('POST', '/api/orders', { ...body, customer: { ...body.customer, province } });
+  };
+  assert.equal((await order('Córdoba')).status, 201);
+  assert.equal(api.mapCalls.length, calls);
+  assert.equal((await order('Salta')).status, 201);
+  assert.ok(api.mapCalls.length > calls);
+  assert.equal((await order('Narnia')).status, 400);
+  assert.deepEqual(api.saved().orders.map((saved) => saved.customer.province), ['Córdoba', 'Salta']);
+
+  const cookie = await api.login();
+  const backup = await (await api.send('GET', '/api/admin/data', undefined, cookie)).json();
+  assert.equal((await api.send('POST', '/api/admin/backup/restore', backup, cookie)).status, 200);
+  assert.equal(api.saved().orders[0].customer.province, 'Córdoba');
+});
+
+test('discards the same street in another province', () => {
+  const point = { lat: -26.83, lon: -65.2 };
+  const found = { point, label: 'Colón 100', street: 'Colón', number: '100', place: '' };
+  const wanted = (province: string) => ({ ...parseAddress('Colón 100', ''), province });
+  assert.equal(pickCandidate(wanted('Córdoba'), [{ ...found, region: 'Tucumán' }], point), null);
+  assert.ok(pickCandidate(wanted('Tucumán'), [{ ...found, region: 'Tucumán' }], point));
+  assert.ok(pickCandidate(wanted('Ciudad Autónoma de Buenos Aires'), [{ ...found, region: 'Buenos Aires' }], point));
+});
+
+test('measures shipping from the local of the province and never trusts another origin', async (t) => {
+  const api = await startApi(t);
+  const cookie = await api.login();
+  const save = (contact: object) =>
+    api.send('PATCH', '/api/admin/settings', { store: { provinceContacts: [{ province: 'Córdoba', whatsappNumber: '', ...contact }] } }, cookie);
+  const point = { lat: -26.9, lon: -65.3 };
+  assert.equal((await save({})).status, 400);
+  assert.equal((await save({ local: { address: 'Colón 1', point: null } })).status, 400);
+  assert.equal((await save({ local: { address: '', point } })).status, 400);
+  assert.equal((await save({ local: { address: 'Colón 1', point } })).status, 200);
+
+  const starts = () => api.mapCalls.filter((call) => call.url.includes('/directions/'))
+    .map((call) => (JSON.parse(String(call.init?.body)) as { coordinates: number[][] }).coordinates[0]);
+  const quote = async (origin?: object) =>
+    ((await (await api.send('POST', '/api/shipping/quote', { address: 'Rioja 50', province: 'Córdoba', origin })).json()) as { token: string }).token;
+  const order = (province: string, token?: string, method = 'shipping') => api.send('POST', '/api/orders', {
+    ...orderBody('Rioja 50'), customer: { name: 'Ana', address: 'Rioja 50', city: '', notes: '', province }, delivery: { method, quoteToken: token },
+  });
+  const good = await quote(point);
+  assert.deepEqual(starts(), [[-65.3, -26.9]]);
+  await order('Córdoba', good);
+  assert.equal(starts().length, 1);
+  // Un origen inventado, más cerca del cliente, no sirve: se vuelve a medir desde el local guardado.
+  const fake = await quote({ lat: -26.83, lon: -65.22 });
+  await order('Córdoba', fake);
+  assert.equal(api.saved().orders[1].delivery?.routeUrl?.includes('/dir/-26.9,-65.3/'), true);
+  // Otra provincia sale del local principal.
+  await order('Salta');
+  assert.deepEqual(starts().at(-1), [-65.2, -26.8]);
+  await order('Córdoba', undefined, 'pickup');
+  assert.deepEqual(api.saved().orders.map((saved) => saved.delivery?.originAddress), ['Colón 1', 'Colón 1', undefined, 'Colón 1']);
+
+  const sheet = (await (await api.send('GET', `/api/admin/orders/${api.saved().orders[0].id}/route`, undefined, cookie)).json()) as { route: { routeUrl: string } };
+  assert.ok(sheet.route.routeUrl.includes('/dir/-26.9,-65.3/'));
+  const backup = await (await api.send('GET', '/api/admin/data', undefined, cookie)).json();
+  assert.equal((await api.send('POST', '/api/admin/backup/restore', backup, cookie)).status, 200);
+  assert.deepEqual(api.saved().settings.store.provinceContacts[0].local, { address: 'Colón 1', point });
 });

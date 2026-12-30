@@ -94,6 +94,7 @@ export interface OrderCustomer {
   name: string;
   address: string;
   city: string;
+  province?: string;
   notes: string;
 }
 

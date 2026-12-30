@@ -20,6 +20,7 @@ interface ParsedAddress {
   street: string;
   number: string;
   city: string;
+  province?: string;
 }
 
 interface Candidate {
@@ -29,6 +30,8 @@ interface Candidate {
   number: string;
   /** Nombre de un lugar (hospital, plaza…), si el resultado no es una calle. */
   place: string;
+  /** Provincia, si el buscador la informa. */
+  region?: string;
 }
 
 const isNum = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
@@ -95,6 +98,10 @@ export function distanceKm(a: GeoPoint, b: GeoPoint): number {
   return 12_742 * Math.asin(Math.sqrt(h));
 }
 
+/** Los buscadores nombran a la Ciudad de Buenos Aires de varias formas: alcanza con "Buenos Aires". */
+const sameProvince = (wanted: string, found: string): boolean =>
+  includesAll(wanted.replace('Ciudad Autónoma de ', ''), found);
+
 /** Elige el mejor resultado o null si ninguno corresponde a la dirección pedida. */
 export function pickCandidate(
   wanted: ParsedAddress,
@@ -103,6 +110,8 @@ export function pickCandidate(
 ): GeocodeResult | null {
   const ranked = candidates
     .flatMap((candidate) => {
+      // La misma calle existe en muchas provincias.
+      if (wanted.province && candidate.region && !sameProvince(wanted.province, candidate.region)) return [];
       const streetOk = includesAll(wanted.street, candidate.street);
       // Un comercio puede llamarse igual que una calle: solo vale si no se pidió una altura.
       const placeOk = !wanted.number && includesAll(wanted.street, candidate.place);
@@ -163,6 +172,7 @@ async function searchPelias(query: string, key: string, origin?: GeoPoint): Prom
       street,
       number,
       place: layer === 'venue' ? text(props.name) : '',
+      region: text(props.region),
     };
   });
 }
@@ -186,6 +196,7 @@ async function searchPhoton(query: string, key: string, origin?: GeoPoint): Prom
       street,
       number,
       place,
+      region: text(props.state),
     };
   });
 }
@@ -224,14 +235,15 @@ export async function geocode(
   city: string,
   key: string,
   origin?: GeoPoint,
+  province = '',
 ): Promise<GeocodeResult | null> {
-  const wanted = parseAddress(address, city);
+  const wanted: ParsedAddress = { ...parseAddress(address, city), province };
   if (!wanted.street) return null;
   let failure: unknown;
   // Si con la altura no aparece, se prueba solo la calle.
   const attempts = wanted.number ? [`${wanted.street} ${wanted.number}`, wanted.street] : [wanted.street];
   for (const street of attempts) {
-    const query = [street, wanted.city].filter(Boolean).join(', ');
+    const query = [street, wanted.city, province].filter(Boolean).join(', ');
     const searches = [searchPelias(query, key, origin), searchPhoton(query, key, origin)];
     // Si un buscador ya dio la dirección exacta, no se espera al más lento.
     const exact = searches.map(async (search) => {

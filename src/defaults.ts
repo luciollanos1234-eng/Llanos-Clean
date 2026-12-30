@@ -5,7 +5,8 @@ export const DEFAULT_STORE_PROFILE: StoreProfile = {
   tagline: 'Artículos de limpieza',
   whatsappNumber: '',
   whatsappDisplay: '+54 381-304 2843',
-  email: 'luciollanos1234@gmail.com',
+  provinceContacts: [],
+  email: 'llanosclean1512@gmail.com',
   hours: 'De Lunes a Viernes, de 8:00 a 17:00 hs',
   address: 'pje. ramon y cajal 143',
   paymentMethods: 'Transferencias y Efectivo',
@@ -17,6 +18,6 @@ export const DEFAULT_STORE_PROFILE: StoreProfile = {
 
 export const DEFAULT_SHIPPING_SETTINGS: ShippingSettings = {
   chargeFromKm: 2,
-  pricePerKm: 1000,
-  freeFromAmount: 0,
+  pricePerKm: 200,
+  freeFromAmount: 30000,
 };

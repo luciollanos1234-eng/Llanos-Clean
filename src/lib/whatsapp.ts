@@ -47,6 +47,7 @@ export function buildOrderMessage({
     '',
     orderNumber ? `*PEDIDO N° ${orderNumber}*` : '*PEDIDO*',
     `*Cliente:* ${clean(customer.name)}`,
+    ...(customer.province ? [`*Provincia:* ${clean(customer.province)}`] : []),
     ...deliveryRows,
     ...(notes ? [`*Notas:* ${notes}`] : []),
     '',
@@ -67,9 +68,10 @@ export function buildOrderMessage({
   ].join('\n');
 }
 
-/** Deja el número como lo pide WhatsApp: solo dígitos y, si es argentino, con el 9 después del 54. */
+/** Deja el número como lo pide WhatsApp: solo dígitos y, si es argentino, con 549 adelante (aunque falte el 54). */
 export function normalizeWhatsAppNumber(value: string): string {
-  const digits = value.replace(/\D/g, '');
+  const digits = value.replace(/\D/g, '').replace(/^0+/, '');
+  if (/^[1-3]\d{9}$/.test(digits)) return `549${digits}`;
   return /^54[1-8]\d{9}$/.test(digits) ? `549${digits.slice(2)}` : digits;
 }
 

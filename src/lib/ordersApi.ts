@@ -19,7 +19,12 @@ export interface ShippingQuote {
 }
 
 /** Pide al servidor la distancia por calle hasta la dirección o hasta un punto del mapa. Nunca lanza. */
-export async function fetchShippingQuote(target: { address: string; city: string } | { point: GeoPoint }): Promise<ShippingQuote> {
+export async function fetchShippingQuote(
+  target: ({ address: string; city: string; province?: string } | { point: GeoPoint }) & {
+    /** Local de salida; sin esto se usa el principal. */
+    origin?: GeoPoint;
+  },
+): Promise<ShippingQuote> {
   try {
     const response = await fetch('/api/shipping/quote', {
       method: 'POST',

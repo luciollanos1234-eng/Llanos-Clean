@@ -7,6 +7,7 @@ import { downloadFile, ledgerToCsv } from '../lib/export';
 import type { SettingsPatch } from '../lib/api';
 import type { AdminSnapshot } from '../types';
 import { cardClass, inputClass, labelClass, primaryButton, secondaryButton } from '../ui';
+import { ProvinceContactsField } from './ProvinceContactsField';
 import { MediaField } from './MediaField';
 
 interface SettingsTabProps {
@@ -41,8 +42,7 @@ export function SettingsTab({
   const [logoUploading, setLogoUploading] = useState(false);
   const [storeDirty, setStoreDirty] = useState(false);
   const [shippingDirty, setShippingDirty] = useState(false);
-  const [storeMessage, setStoreMessage] = useState<Message | null>(null);
-  const [shippingMessage, setShippingMessage] = useState<Message | null>(null);
+  const [saveMessage, setSaveMessage] = useState<Message | null>(null);
   const [configurationBusy, setConfigurationBusy] = useState(false);
   const [backupMessage, setBackupMessage] = useState<Message | null>(null);
 
@@ -51,14 +51,24 @@ export function SettingsTab({
     if (!shippingDirty) setShipping(data.settings.shipping);
   }, [data.settings.store, data.settings.shipping, storeDirty, shippingDirty]);
 
+  const dirty = storeDirty || shippingDirty;
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
+
   const updateStore = <K extends keyof StoreProfile,>(field: K, value: StoreProfile[K]) => {
     setStore((current) => ({ ...current, [field]: value }));
     setStoreDirty(true);
+    setSaveMessage(null);
   };
 
   const updateShipping = <K extends keyof ShippingSettings,>(field: K, value: ShippingSettings[K]) => {
     setShipping((current) => ({ ...current, [field]: value }));
     setShippingDirty(true);
+    setSaveMessage(null);
   };
 
   const saveInvestment = async (event: FormEvent) => {
@@ -78,20 +88,20 @@ export function SettingsTab({
     setMessage(failure ? { ok: false, text: failure } : { ok: true, text: 'Inversión inicial guardada.' });
   };
 
-  const saveConfiguration = async (
-    event: FormEvent,
-    patch: SettingsPatch,
-    setResult: (value: Message | null) => void,
-    setDirty: (dirty: boolean) => void,
-    successText: string,
-  ) => {
+  /** Un solo botón guarda todo lo que cambió: así no queda nada editado sin guardar. */
+  const saveConfiguration = async (event: FormEvent) => {
     event.preventDefault();
+    if (!dirty) return;
     setConfigurationBusy(true);
-    const failure = await onUpdateSettings(patch);
+    const failure = await onUpdateSettings({
+      ...(storeDirty ? { store } : {}),
+      ...(shippingDirty ? { shipping } : {}),
+    });
     setConfigurationBusy(false);
-    setResult(failure ? { ok: false, text: failure } : { ok: true, text: successText });
+    setSaveMessage(failure ? { ok: false, text: `No se guardó: ${failure}` } : { ok: true, text: 'Cambios guardados. Ya se ven en la tienda.' });
     if (!failure) {
-      setDirty(false);
+      setStoreDirty(false);
+      setShippingDirty(false);
       await refreshPublicSettings();
     }
   };
@@ -145,11 +155,9 @@ export function SettingsTab({
 
   return (
     <div className="grid grid-cols-1 gap-6">
-      <form
-        autoComplete="off"
-        onSubmit={(event) => void saveConfiguration(event, { store }, setStoreMessage, setStoreDirty, 'Datos de la tienda guardados.')}
-        className={`${cardClass} flex flex-col gap-4`}
-      >
+      <form autoComplete="off" onSubmit={(event) => void saveConfiguration(event)}>
+      <fieldset disabled={configurationBusy} className="grid min-w-0 grid-cols-1 gap-6">
+      <section aria-label="Datos y textos de la tienda" className={`${cardClass} flex flex-col gap-4`}>
         <div>
           <h2 className="font-display text-xl font-semibold">Datos y textos de la tienda</h2>
           <p className="mt-1 text-sm text-muted">Estos datos se muestran en la tienda pública y en el checkout.</p>
@@ -171,6 +179,7 @@ export function SettingsTab({
             Número visible
             <input value={store.whatsappDisplay} maxLength={40} onChange={(e) => updateStore('whatsappDisplay', e.target.value)} className={inputClass} placeholder="+54 ..." />
           </label>
+          <ProvinceContactsField value={store.provinceContacts} onChange={(value) => updateStore('provinceContacts', value)} />
           <label className="flex flex-col gap-1 text-sm font-semibold">
             Email
             <input type="email" value={store.email} maxLength={120} onChange={(e) => updateStore('email', e.target.value)} className={inputClass} />
@@ -207,19 +216,9 @@ export function SettingsTab({
             />
           </div>
         </div>
-        {storeMessage && <p role={storeMessage.ok ? 'status' : 'alert'} className={`text-sm font-medium ${storeMessage.ok ? 'text-wa' : 'text-danger'}`}>{storeMessage.text}</p>}
-        <div>
-          <button type="submit" disabled={configurationBusy || logoUploading} className={primaryButton}>
-            {configurationBusy ? 'Guardando…' : logoUploading ? 'Esperando el archivo…' : 'Guardar datos de tienda'}
-          </button>
-        </div>
-      </form>
+      </section>
 
-      <form
-        autoComplete="off"
-        onSubmit={(event) => void saveConfiguration(event, { shipping }, setShippingMessage, setShippingDirty, 'Tarifas de envío guardadas.')}
-        className={`${cardClass} flex flex-col gap-4`}
-      >
+      <section aria-label="Tarifas de envío" className={`${cardClass} flex flex-col gap-4`}>
         <div>
           <h2 className="font-display text-xl font-semibold">Tarifas de envío</h2>
           <p className="mt-1 text-sm text-muted">
@@ -263,12 +262,20 @@ export function SettingsTab({
             />
           </label>
         </div>
-        {shippingMessage && <p role={shippingMessage.ok ? 'status' : 'alert'} className={`text-sm font-medium ${shippingMessage.ok ? 'text-wa' : 'text-danger'}`}>{shippingMessage.text}</p>}
-        <div>
-          <button type="submit" disabled={configurationBusy} className={primaryButton}>
-            {configurationBusy ? 'Guardando…' : 'Guardar tarifas'}
-          </button>
-        </div>
+      </section>
+
+      <div className="sticky bottom-3 z-10 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-white p-3 pr-20 shadow-lg dark:bg-slate-900">
+        <p
+          role={saveMessage && !saveMessage.ok ? 'alert' : 'status'}
+          className={`min-w-0 flex-1 basis-40 text-sm font-medium ${saveMessage ? (saveMessage.ok ? 'text-wa' : 'text-danger') : dirty ? 'text-strong' : 'text-muted'}`}
+        >
+          {saveMessage?.text ?? (dirty ? 'Tenés cambios sin guardar.' : 'No hay cambios para guardar.')}
+        </p>
+        <button type="submit" disabled={!dirty || configurationBusy || logoUploading} className={primaryButton}>
+          {configurationBusy ? 'Guardando…' : logoUploading ? 'Esperando el archivo…' : 'Guardar cambios'}
+        </button>
+      </div>
+      </fieldset>
       </form>
 
       <div className="grid grid-cols-1 gap-6 md:grid-cols-[repeat(auto-fit,minmax(320px,1fr))]">

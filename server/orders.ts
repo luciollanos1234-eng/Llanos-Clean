@@ -3,6 +3,7 @@ import { computeAccounting } from '../src/features/admin/lib/accounting.js';
 import { isIsoDate } from '../src/features/admin/lib/validation.js';
 import type { Product } from '../src/types';
 import type { Movement, Order, OrderCustomer, OrderStatus, ServerData } from '../src/features/admin/types';
+import { isProvince } from '../src/lib/provinces.js';
 import { finalPrice } from '../src/lib/pricing.js';
 import type { DeliveryInfo, DeliveryMethod, GeoPoint } from '../src/lib/shipping.js';
 import { HttpError } from './errors.js';
@@ -49,10 +50,13 @@ export function parseOrderInput(raw: unknown, products: Product[]): OrderInput {
   }
   const method: DeliveryMethod = rawDelivery.method === 'pickup' ? 'pickup' : 'shipping';
   const needsAddress = method === 'shipping';
+  const province = readText(rawCustomer.province, 'provincia', 60, false);
+  if (province && !isProvince(province)) throw new HttpError(400, 'Provincia inválida.');
   const customer: OrderCustomer = {
     name: readText(rawCustomer.name, 'nombre', 100, true),
     address: readText(rawCustomer.address, 'dirección', 200, needsAddress),
     city: readText(rawCustomer.city, 'localidad', 100, false),
+    ...(province ? { province } : {}),
     notes: readText(rawCustomer.notes, 'notas', 500, false),
   };
 

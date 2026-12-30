@@ -1,5 +1,6 @@
 import type { Order } from '../src/features/admin/types';
 import { formatMoney } from '../src/lib/format.js';
+import { deliveryPlace } from '../src/lib/provinces.js';
 import { feeText } from '../src/lib/shipping.js';
 
 const RESEND_URL = 'https://api.resend.com/emails';
@@ -29,7 +30,7 @@ export function buildOrderEmail(order: Order): { subject: string; text: string; 
   const pickup = order.delivery?.method === 'pickup';
   const km = order.delivery?.km != null ? ` · ${order.delivery.km} km` : '';
   const deliveryText = `${feeText(order.delivery)}${pickup ? '' : km}`;
-  const addressText = pickup ? 'Retira en el local' : [customer.address, customer.city].filter(Boolean).join(', ');
+  const addressText = deliveryPlace(customer, order.delivery);
   const grand =
     order.delivery?.fee != null ? ` — con envío: ${formatMoney(order.total + order.delivery.fee)}` : '';
   const units = order.items.reduce((sum, item) => sum + item.quantity, 0);

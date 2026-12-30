@@ -114,9 +114,12 @@ export function parseRoute(data: unknown): ParsedRoute | null {
   };
 }
 
-export function quoteKey(address: string, city: string): string {
-  return `${address} | ${city}`.toLowerCase().replace(/\s+/g, ' ').trim();
+export function quoteKey(address: string, city: string, province = ''): string {
+  return `${address} | ${city} | ${province}`.toLowerCase().replace(/\s+/g, ' ').trim();
 }
+
+/** El mismo destino cuesta distinto según el local de salida. */
+export const routeKey = (key: string, from: GeoPoint | undefined): string => (from ? `${key} < ${pointKey(from)}` : key);
 
 export const pointKey = (point: GeoPoint): string => `@${point.lat.toFixed(5)},${point.lon.toFixed(5)}`;
 
@@ -126,13 +129,13 @@ export function readPoint(raw: unknown): GeoPoint | null {
   return isNum(lat) && isNum(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { lat, lon } : null;
 }
 
-/** Calcula el envío buscando la dirección escrita. */
-export function quoteShipping(address: string, city = ''): Promise<QuoteResult> {
-  return quote(quoteKey(address, city), (key, origin) => geocode(address, city, key, origin));
+/** Calcula el envío buscando la dirección escrita. Sin `from` sale del local principal. */
+export function quoteShipping(address: string, city = '', province = '', from?: GeoPoint): Promise<QuoteResult> {
+  return quote(quoteKey(address, city, province), (key, origin) => geocode(address, city, key, origin, province), from);
 }
 
 /** Calcula el envío hasta un punto marcado en el mapa. */
-export function quotePoint(point: GeoPoint): Promise<QuoteResult> {
+export function quotePoint(point: GeoPoint, from?: GeoPoint): Promise<QuoteResult> {
   return quote(pointKey(point), async (key) => {
     const nearest = await nearestAddress(point, key);
     const place = nearest ? [nearest.address, nearest.city].filter(Boolean).join(', ') : '';
@@ -142,22 +145,24 @@ export function quotePoint(point: GeoPoint): Promise<QuoteResult> {
       pinned: true,
       ...(nearest ? { nearest } : {}),
     };
-  });
+  }, from);
 }
 
 type Target = { point: GeoPoint; label: string; pinned?: boolean; approximate?: boolean; nearest?: { address: string; city: string } };
 
 async function quote(
-  cacheKey: string,
+  targetKey: string,
   findTarget: (key: string, origin: GeoPoint) => Promise<Target | null>,
+  from?: GeoPoint,
 ): Promise<QuoteResult> {
+  const cacheKey = routeKey(targetKey, from);
   const key = process.env.ORS_API_KEY;
   if (!key) return { status: 'unavailable' };
   const cached = cache.get(cacheKey);
   if (cached) return cached;
 
   try {
-    const origin = await getOrigin(key);
+    const origin = from ?? (await getOrigin(key));
     if (!origin) return { status: 'unavailable' };
     const target = await findTarget(key, origin);
     if (!target) return remember(cacheKey, { status: 'not_found' });

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { buildRouteUrl, feeText, toSatelliteUrl } from '@/lib/shipping';
+import { deliveryPlace, fullAddress } from '@/lib/provinces';
 import { formatMoney, todayISO } from '@/lib/format';
 import type { Product } from '@/types';
 import type { Order, OrderStatus } from '../types';
@@ -62,12 +63,11 @@ function OrderCard({ order, productById, onSetStatus }: OrderCardProps) {
           </h3>
           <span className="text-sm text-muted">{new Date(order.createdAt).toLocaleString('es-AR')}</span>
           <span className="text-sm text-strong">
-            {order.delivery?.method === 'pickup'
-              ? 'Retira en el local'
-              : [order.customer.address, order.customer.city].filter(Boolean).join(', ')}
+            {deliveryPlace(order.customer, order.delivery)}
           </span>
           <span className="text-sm text-muted">
             {feeText(order.delivery)}
+            {order.delivery?.method === 'shipping' && order.delivery.originAddress && ` · Sale de ${order.delivery.originAddress}`}
             {order.delivery?.method === 'shipping' && order.delivery.km != null && ` · ${order.delivery.km} km`}
           </span>
           {order.delivery?.pinned && (
@@ -85,7 +85,7 @@ function OrderCard({ order, productById, onSetStatus }: OrderCardProps) {
               href={
                 order.delivery?.routeUrl
                   ? toSatelliteUrl(order.delivery.routeUrl)
-                  : buildRouteUrl('', [order.customer.address, order.customer.city].filter(Boolean).join(', '))
+                  : buildRouteUrl('', fullAddress(order.customer))
               }
               target="_blank"
               rel="noopener noreferrer"

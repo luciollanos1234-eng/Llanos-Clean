@@ -252,7 +252,8 @@ export function AdminDashboard() {
               onDelete={admin.deleteMovement}
             />
           )}
-          {tab === 'settings' && (
+          {/* Queda montada para no perder lo que se estaba editando al cambiar de sección. */}
+          <div hidden={tab !== 'settings'}>
             <SettingsTab
               data={data}
               products={data.products}
@@ -261,7 +262,7 @@ export function AdminDashboard() {
               onUpdateSettings={admin.updateSettings}
               onRestoreBackup={admin.restoreBackup}
             />
-          )}
+          </div>
         </main>
       </div>
     </div>
