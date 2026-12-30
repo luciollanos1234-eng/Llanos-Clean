@@ -24,6 +24,10 @@ const StoreSettingsContext = createContext<StoreSettingsValue | null>(null);
 const withWhatsApp = (store: StoreProfile): StoreProfile => ({
   ...store,
   whatsappNumber: normalizeWhatsAppNumber(store.whatsappNumber || STORE.whatsappNumber || store.whatsappDisplay),
+  provinceContacts: (store.provinceContacts ?? []).map((contact) => ({
+    ...contact,
+    whatsappNumber: normalizeWhatsAppNumber(contact.whatsappNumber),
+  })),
 });
 
 export function StoreSettingsProvider({ children }: { children: ReactNode }) {

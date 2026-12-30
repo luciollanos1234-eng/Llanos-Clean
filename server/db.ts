@@ -42,6 +42,7 @@ export function parseServerData(raw: unknown): ServerData {
   }
   const parsed = data as ServerData;
   parsed.settings.store ??= structuredClone(DEFAULT_STORE_PROFILE);
+  parsed.settings.store.provinceContacts ??= [];
   parsed.settings.shipping = parseShippingSettings(
     parsed.settings.shipping ?? structuredClone(DEFAULT_SHIPPING_SETTINGS),
     DEFAULT_SHIPPING_SETTINGS,

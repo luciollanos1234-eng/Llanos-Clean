@@ -1,7 +1,9 @@
 import { DEFAULT_SHIPPING_SETTINGS, DEFAULT_STORE_PROFILE } from '../src/defaults.js';
-import type { ShippingSettings, StoreProfile } from '../src/types';
+import type { ProvinceContact, ProvinceLocal, ShippingSettings, StoreProfile } from '../src/types';
 import { isValidImageUrl } from '../src/lib/imageUrl.js';
+import { isProvince } from '../src/lib/provinces.js';
 import { HttpError } from './errors.js';
+import { readPoint } from './shipping.js';
 
 const MAX_MONEY = 10_000_000_000;
 
@@ -15,6 +17,33 @@ function readText(value: unknown, current: string, field: string, maxLength: num
   return normalized;
 }
 
+function parseLocal(raw: unknown, province: string): ProvinceLocal {
+  const { address, point: rawPoint } = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>;
+  const text = typeof address === 'string' ? address.trim() : '';
+  if (!text || text.length > 200) throw new HttpError(400, `Completá la dirección del local de ${province}.`);
+  const point = readPoint(rawPoint);
+  if (!point) throw new HttpError(400, `Ubicá en el mapa el local de ${province}.`);
+  return { address: text, point };
+}
+
+function parseProvinceContacts(raw: unknown): ProvinceContact[] {
+  if (!Array.isArray(raw)) throw new HttpError(400, 'Números por provincia inválidos.');
+  const used = new Set<string>();
+  return raw.map((item: unknown) => {
+    const { province, whatsappNumber, local: rawLocal } = (typeof item === 'object' && item !== null ? item : {}) as Record<string, unknown>;
+    if (!isProvince(province)) throw new HttpError(400, 'Elegí la provincia de cada número o local.');
+    if (used.has(province)) throw new HttpError(400, `${province} está cargada más de una vez.`);
+    used.add(province);
+    const digits = typeof whatsappNumber === 'string' ? whatsappNumber.replace(/\D/g, '') : '';
+    const local = rawLocal === undefined || rawLocal === null ? undefined : parseLocal(rawLocal, province);
+    // Con local propio el número es opcional: los pedidos van al principal.
+    if (!(local && !digits) && (digits.length < 10 || digits.length > 15)) {
+      throw new HttpError(400, `El WhatsApp de ${province} debe tener entre 10 y 15 dígitos, con código de país y de área.`);
+    }
+    return { province, whatsappNumber: digits, ...(local ? { local } : {}) };
+  });
+}
+
 export function parseStoreProfile(raw: unknown, current: StoreProfile = DEFAULT_STORE_PROFILE): StoreProfile {
   if (typeof raw !== 'object' || raw === null) throw new HttpError(400, 'Datos de la tienda inválidos.');
   const body = raw as Record<string, unknown>;
@@ -23,6 +52,7 @@ export function parseStoreProfile(raw: unknown, current: StoreProfile = DEFAULT_
     tagline: readText(body.tagline, current.tagline, 'Descripción breve', 120),
     whatsappNumber: readText(body.whatsappNumber, current.whatsappNumber, 'WhatsApp', 30, true).replace(/\D/g, ''),
     whatsappDisplay: readText(body.whatsappDisplay, current.whatsappDisplay, 'WhatsApp visible', 40, true),
+    provinceContacts: parseProvinceContacts(body.provinceContacts ?? current.provinceContacts ?? []),
     email: readText(body.email, current.email, 'Email', 120, true),
     hours: readText(body.hours, current.hours, 'Horario', 160, true),
     address: readText(body.address, current.address, 'Dirección', 200, true),

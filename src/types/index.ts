@@ -1,3 +1,5 @@
+import type { GeoPoint } from '../lib/shipping';
+
 export type CategoryId = string;
 export const CATEGORY_COLORS = ['teal', 'blue', 'amber', 'purple', 'lime', 'rose', 'sky', 'gray', 'brown', 'pink', 'blue', 'red', 'yellow', 'green'] as const;
 export type CategoryColor = (typeof CATEGORY_COLORS)[number];
@@ -59,11 +61,29 @@ export interface ProductCatalog {
   tips: Tip[];
 }
 
+/** Local desde el que salen los envíos de una provincia. */
+export interface ProvinceLocal {
+  address: string;
+  /** Ubicación exacta; null solo mientras se edita en el panel. */
+  point: GeoPoint | null;
+}
+
+/** Cómo se atiende una provincia: WhatsApp propio, local propio o ambos. */
+export interface ProvinceContact {
+  province: string;
+  /** Vacío: usa el número principal. */
+  whatsappNumber: string;
+  /** Sin local propio, los envíos se calculan desde el local principal. */
+  local?: ProvinceLocal;
+}
+
 export interface StoreProfile {
   name: string;
   tagline: string;
   whatsappNumber: string;
   whatsappDisplay: string;
+  /** Provincias con número o local propio; las demás usan los principales. */
+  provinceContacts: ProvinceContact[];
   email: string;
   hours: string;
   address: string;
@@ -98,5 +118,7 @@ export interface CustomerData {
   name: string;
   address: string;
   city: string;
+  /** Solo se pide si la tienda tiene números por provincia. */
+  province?: string;
   notes: string;
 }

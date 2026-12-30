@@ -20,6 +20,10 @@ interface SatelliteMapProps {
   /** Si está, el cliente puede tocar el mapa o arrastrar el marcador. */
   onPick?: (point: GeoPoint) => void;
   label: string;
+  /** Dónde se abre si todavía no hay marcadores. */
+  start?: GeoPoint;
+  /** Nombre del marcador que se elige. */
+  pickName?: string;
 }
 
 const pin = (color: string, size: number) =>
@@ -59,7 +63,7 @@ const mapButton =
   'pointer-events-auto min-h-11 rounded-lg border border-slate-300 bg-white px-2 text-xs font-semibold text-slate-900 shadow-md sm:px-3 sm:text-sm hover:bg-slate-100';
 
 /** Mapa satelital con los nombres de las calles encima; se puede ver como mapa común y en pantalla completa. */
-export default function SatelliteMap({ origin, destination, path, onPick, label }: SatelliteMapProps) {
+export default function SatelliteMap({ origin, destination, path, onPick, label, start, pickName = 'Entrega' }: SatelliteMapProps) {
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
   const markers = useRef<L.LayerGroup | null>(null);
@@ -120,13 +124,13 @@ export default function SatelliteMap({ origin, destination, path, onPick, label 
     };
     if (origin) addMarker(origin, 'Local', '#0f766e', 22);
     if (destination) {
-      const marker = addMarker(destination, 'Entrega', '#dc2626', 26, editable);
+      const marker = addMarker(destination, pickName, '#dc2626', 26, editable);
       marker.on('dragend', () => {
         const { lat, lng } = marker.getLatLng();
         pick.current?.({ lat, lon: lng });
       });
     }
-  }, [origin, destination, path, editable]);
+  }, [origin, destination, path, editable, pickName]);
 
   const center = useCallback(() => {
     if (!map.current) return;
@@ -136,9 +140,9 @@ export default function SatelliteMap({ origin, destination, path, onPick, label 
       map.current.fitBounds(bounds, { paddingTopLeft: [36, 64], paddingBottomRight: [36, 36], maxZoom: 18 });
       return;
     }
-    const target = destination ?? origin ?? { lat: -26.8304, lon: -65.2038 };
+    const target = destination ?? origin ?? start ?? { lat: -26.8304, lon: -65.2038 };
     map.current.setView([target.lat, target.lon], destination ? 18 : 14);
-  }, [origin, destination, path]);
+  }, [origin, destination, path, start]);
 
   // La vista se acomoda al abrir y cuando cambia la ruta, no cada vez que se mueve el marcador.
   const viewKey = editable ? 'pick' : JSON.stringify([origin, destination, path?.length]);

@@ -3,6 +3,7 @@ import test from 'node:test';
 import { refreshPlan } from '../server/refresh-plan.js';
 import { DEFAULT_STORE_PROFILE } from '../src/defaults.js';
 import { buildOrderMessage, buildWhatsAppUrl, normalizeWhatsAppNumber } from '../src/lib/whatsapp.js';
+import { contactFor } from '../src/lib/provinces.js';
 import type { CartLine } from '../src/types';
 
 const product = { id: 'p1', category: 'c', name: 'Lavandina', model: 'L1', code: '1001', size: '1 L', active: true, price: 2500, discount: 0, description: '' };
@@ -40,6 +41,18 @@ test('adds the 9 that WhatsApp requires in Argentine numbers', () => {
   assert.equal(normalizeWhatsAppNumber('+54 381-304 2843'), '5493813042843');
   assert.equal(normalizeWhatsAppNumber('5493813042843'), '5493813042843');
   assert.equal(normalizeWhatsAppNumber('+1 202 555 0100'), '12025550100');
+  // Sin código de país se toma como argentino.
+  assert.equal(normalizeWhatsAppNumber('351 555-1234'), '5493515551234');
+  assert.equal(normalizeWhatsAppNumber('011 5555-1234'), '5491155551234');
+});
+
+test('sends the order to the number of the chosen province', () => {
+  const contacts = [{ province: 'Córdoba', whatsappNumber: '5493515551234' }];
+  assert.equal(contactFor(contacts, 'Córdoba')?.whatsappNumber, '5493515551234');
+  assert.equal(contactFor(contacts, 'Salta'), undefined);
+  const delivery = { method: 'pickup', km: null, fee: 0 } as const;
+  assert.match(buildOrderMessage({ ...base, customer: { ...base.customer, province: 'Córdoba' }, delivery }), /\*Cliente:\* Ana Pérez\n\*Provincia:\* Córdoba\n/);
+  assert.doesNotMatch(buildOrderMessage({ ...base, delivery }), /Provincia/);
 });
 
 test('reads from storage only what each route needs', () => {

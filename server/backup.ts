@@ -5,6 +5,7 @@ import type { ProductCatalog } from '../src/types';
 import { parseCatalog } from './catalog.js';
 import { parseServerData } from './db.js';
 import { parseShippingSettings, parseStoreProfile } from './settings.js';
+import { isProvince } from '../src/lib/provinces.js';
 import { HttpError } from './errors.js';
 import { readPoint } from './shipping.js';
 
@@ -32,6 +33,7 @@ function parseOrder(raw: unknown, productIds: ReadonlySet<string>): Order {
     !isText(customer.name, 100) ||
     !isText(customer.address, 200) ||
     !isText(customer.city, 100) ||
+    (customer.province !== undefined && !isProvince(customer.province)) ||
     !isText(customer.notes, 500) ||
     raw.items.length < 1 ||
     raw.items.length > 100 ||
@@ -72,6 +74,7 @@ function parseOrder(raw: unknown, productIds: ReadonlySet<string>): Order {
       !['pickup', 'shipping'].includes(String(raw.delivery.method)) ||
       (raw.delivery.km !== null && (typeof raw.delivery.km !== 'number' || !Number.isFinite(raw.delivery.km) || raw.delivery.km < 0)) ||
       (raw.delivery.fee !== null && !isMoney(raw.delivery.fee)) ||
+      (raw.delivery.originAddress !== undefined && !isText(raw.delivery.originAddress, 200)) ||
       (raw.delivery.resolvedAddress !== undefined && !isText(raw.delivery.resolvedAddress, 300)) ||
       (raw.delivery.routeUrl !== undefined &&
         (!isText(raw.delivery.routeUrl, 500) || !raw.delivery.routeUrl.startsWith('https://www.google.com/maps/'))) ||

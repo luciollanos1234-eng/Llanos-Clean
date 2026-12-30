@@ -4,6 +4,7 @@ import { getCurrentLocation, PRECISE_METERS } from '@/lib/geolocation';
 import { fetchShippingQuote, submitOrder, type ShippingQuote } from '@/lib/ordersApi';
 import { feeText, shippingFee, type DeliveryInfo, type DeliveryMethod, type GeoPoint } from '@/lib/shipping';
 import { buildOrderMessage, buildWhatsAppUrl } from '@/lib/whatsapp';
+import { contactFor, PROVINCES } from '@/lib/provinces';
 import type { CartLine, CustomerData } from '@/types';
 import { LocationPicker } from './LocationPicker';
 import { RouteSheetView } from './RouteSheetView';
@@ -23,7 +24,7 @@ const fieldClass =
   'rounded-[10px] border border-field bg-white px-3.5 text-[15px] text-ink dark:bg-slate-900';
 
 export function CheckoutForm({ lines, totalUnits, total, onOrderSent }: CheckoutFormProps) {
-  const { store, shipping: shippingSettings, origin, outOfStock } = useStoreSettings();
+  const { store: mainStore, shipping: shippingSettings, origin: mainOrigin, outOfStock } = useStoreSettings();
   const [customer, setCustomer] = useState<CustomerData>(EMPTY_CUSTOMER);
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
@@ -43,13 +44,22 @@ export function CheckoutForm({ lines, totalUnits, total, onOrderSent }: Checkout
 
   const update = (field: keyof CustomerData) => (value: string) => {
     setCustomer((prev) => ({ ...prev, [field]: value }));
-    // Si el cliente marcó el punto en el mapa, retocar el texto no cambia la distancia.
-    if ((field === 'address' || field === 'city') && !quote?.pinned) {
+    // Si el cliente marcó el punto en el mapa, retocar el texto no cambia la distancia. La provincia sí: cambia el local.
+    if (field === 'province' || ((field === 'address' || field === 'city') && !quote?.pinned)) {
       quoteRequest.current += 1;
       setQuote(null);
       setQuoting(false);
     }
   };
+
+  /** Sin provincias cargadas no hace falta preguntarla: todo lo atiende el local principal. */
+  const asksProvince = mainStore.provinceContacts.length > 0;
+  const province = asksProvince ? customer.province : undefined;
+  const contact = contactFor(mainStore.provinceContacts, province);
+  const whatsappNumber = contact?.whatsappNumber || mainStore.whatsappNumber;
+  const localPoint = contact?.local?.point ?? undefined;
+  const origin = localPoint ?? mainOrigin;
+  const store = contact?.local ? { ...mainStore, address: contact.local.address } : mainStore;
 
   const shipping = method === 'shipping';
   const quoteKm = quote?.status === 'ok' ? (quote.km ?? null) : null;
@@ -71,7 +81,9 @@ export function CheckoutForm({ lines, totalUnits, total, onOrderSent }: Checkout
     const request = (quoteRequest.current += 1);
     setQuoting(true);
     const result = await fetchShippingQuote(
-      point ? { point } : { address: customer.address.trim(), city: customer.city.trim() },
+      point
+        ? { point, origin: localPoint }
+        : { address: customer.address.trim(), city: customer.city.trim(), province, origin: localPoint },
     );
     if (request !== quoteRequest.current) return;
     setQuote(result);
@@ -111,6 +123,7 @@ export function CheckoutForm({ lines, totalUnits, total, onOrderSent }: Checkout
   if (lines.some((line) => outOfStock.has(line.product.id))) missing.push('quitá los productos sin stock');
   if (!firstName.trim()) missing.push('tu nombre');
   if (!lastName.trim()) missing.push('tu apellido');
+  if (asksProvince && !province) missing.push('tu provincia');
   if (shipping && !customer.address.trim()) missing.push('la dirección de envío');
   const ready = missing.length === 0;
 
@@ -129,6 +142,7 @@ export function CheckoutForm({ lines, totalUnits, total, onOrderSent }: Checkout
 
     const checkoutCustomer = {
       ...customer,
+      province,
       name: `${firstName.trim()} ${lastName.trim()}`.trim(),
     };
     const submitted = await submitOrder(
@@ -152,7 +166,7 @@ export function CheckoutForm({ lines, totalUnits, total, onOrderSent }: Checkout
       store,
       storeUrl: window.location.origin,
     });
-    const url = buildWhatsAppUrl(store.whatsappNumber, message);
+    const url = buildWhatsAppUrl(whatsappNumber, message);
 
     if (popup) popup.location.href = url;
     else window.location.assign(url);
@@ -171,7 +185,7 @@ export function CheckoutForm({ lines, totalUnits, total, onOrderSent }: Checkout
     hint = notice;
   } else if (!ready) {
     hint = `${tried ? 'Falta completar' : 'Para enviar el pedido'}: ${missing.join(', ')}.`;
-  } else if (!store.whatsappNumber) {
+  } else if (!whatsappNumber) {
     hint =
       'Al tocar el botón se registra el pedido y se abre WhatsApp. Configurá el número de la tienda en VITE_WHATSAPP_NUMBER (.env).';
   } else {
@@ -241,6 +255,37 @@ export function CheckoutForm({ lines, totalUnits, total, onOrderSent }: Checkout
         onChange={(event) => setLastName(event.target.value)}
         className={`h-12 ${fieldClass}`}
       />
+
+      {asksProvince && (
+        <>
+          <label htmlFor="customer-province" className="text-sm font-semibold">
+            Provincia
+          </label>
+          <select
+            id="customer-province"
+            autoComplete="address-level1"
+            value={province ?? ''}
+            onChange={(event) => update('province')(event.target.value)}
+            aria-describedby={province ? 'customer-province-help' : undefined}
+            className={`h-12 w-full ${fieldClass}`}
+          >
+            <option value="" disabled>
+              Elegí tu provincia
+            </option>
+            {PROVINCES.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </select>
+          {province && whatsappNumber && (
+            <p id="customer-province-help" className="text-[13px] text-muted">
+              Tu pedido se envía al WhatsApp +{whatsappNumber}
+              {contact?.local ? ` y lo prepara el local de ${contact.local.address}` : ''}.
+            </p>
+          )}
+        </>
+      )}
 
       {shipping && (
         <>
@@ -315,7 +360,7 @@ export function CheckoutForm({ lines, totalUnits, total, onOrderSent }: Checkout
           )}
           {pickerOpen && (
             <LocationPicker
-              key={roughPoint ? `${roughPoint.lat},${roughPoint.lon}` : 'mapa'}
+              key={roughPoint ? `${roughPoint.lat},${roughPoint.lon}` : `mapa-${province ?? ''}`}
               origin={origin}
               initial={roughPoint ?? quote?.point ?? null}
               busy={quoting}

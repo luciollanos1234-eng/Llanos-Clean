@@ -12,7 +12,8 @@ import { changeOrderStatus, createOrder, ORDER_STATUSES, parseOrderInput, produc
 import { newMediaName, type MediaStorage } from './media.js';
 import { notifyNewOrder } from './notify.js';
 import { shippingFee, type DeliveryInfo } from '../src/lib/shipping.js';
-import { configuredOrigin, pointKey, quoteKey, quotePoint, quoteShipping, readPoint, type QuoteResult } from './shipping.js';
+import { contactFor, isProvince } from '../src/lib/provinces.js';
+import { configuredOrigin, pointKey, quoteKey, quotePoint, quoteShipping, readPoint, routeKey, type QuoteResult } from './shipping.js';
 import { parseShippingSettings, parseStoreProfile } from './settings.js';
 import { parseAdminBackup } from './backup.js';
 import { parseTipDraft } from './tips.js';
@@ -53,6 +54,11 @@ export function createRouter(store: DataStore, catalog: CatalogRepository, auth:
     const delivery = quotedDelivery(quote);
     return delivery ? { ...quote, token: auth.signData({ k: key, d: delivery }, 60 * 60_000) } : quote;
   };
+  /** Local propio de la provincia del cliente; undefined si lo atiende el principal. */
+  const localFor = (province: string | undefined) => {
+    const local = contactFor(store.get().settings.store.provinceContacts, province)?.local;
+    return local?.point ? { address: local.address, point: local.point } : undefined;
+  };
   const adminData = () => ({ ...store.get(), ...catalog.get() });
 
   router.get('/health', (_req, res) => {
@@ -84,12 +90,15 @@ export function createRouter(store: DataStore, catalog: CatalogRepository, auth:
     wrap(async (req, res) => {
       const ip = clientIp(req);
       if (quoteLimiter.tooMany(ip)) throw new HttpError(429, 'Demasiados cálculos. Probá de nuevo más tarde.');
-      const { address, city, point: rawPoint } = (req.body ?? {}) as Record<string, unknown>;
+      const { address, city, province: rawProvince, point: rawPoint, origin } = (req.body ?? {}) as Record<string, unknown>;
+      // El local lo indica la tienda para no leer el almacenamiento en cada cálculo. No hay riesgo: la firma
+      // incluye el origen y al registrar el pedido se compara con el local guardado.
+      const from = readPoint(origin) ?? undefined;
       if (rawPoint !== undefined) {
         const point = readPoint(rawPoint);
         if (!point) throw new HttpError(400, 'La ubicación marcada no es válida.');
         quoteLimiter.record(ip);
-        res.json(signQuote(await quotePoint(point), pointKey(point)));
+        res.json(signQuote(await quotePoint(point, from), routeKey(pointKey(point), from)));
         return;
       }
       if (typeof address !== 'string' || (city !== undefined && typeof city !== 'string') || !address.trim()) {
@@ -97,9 +106,10 @@ export function createRouter(store: DataStore, catalog: CatalogRepository, auth:
       }
       const cityText = typeof city === 'string' ? city.trim() : '';
       if (address.length > 200 || cityText.length > 100) throw new HttpError(400, 'Dirección demasiado larga.');
+      const province = isProvince(rawProvince) ? rawProvince : '';
       quoteLimiter.record(ip);
-      const quote = await quoteShipping(address.trim(), cityText);
-      res.json(signQuote(quote, quoteKey(address.trim(), cityText)));
+      const quote = await quoteShipping(address.trim(), cityText, province, from);
+      res.json(signQuote(quote, routeKey(quoteKey(address.trim(), cityText, province), from)));
     }),
   );
 
@@ -111,16 +121,18 @@ export function createRouter(store: DataStore, catalog: CatalogRepository, auth:
       if (orderLimiter.tooMany(ip)) throw new HttpError(429, 'Demasiados pedidos. Probá de nuevo más tarde.');
       const input = parseOrderInput(req.body, catalog.get().products);
       orderLimiter.record(ip);
+      const local = localFor(input.customer.province);
+      const from = local?.point;
       if (input.method === 'shipping') {
         const shippingSettings = store.get().settings.shipping;
         const { point, customer } = input;
         const signed = auth.readSignedData(input.quoteToken);
-        const key = point ? pointKey(point) : quoteKey(customer.address, customer.city);
+        const key = routeKey(point ? pointKey(point) : quoteKey(customer.address, customer.city, customer.province), from);
         // Un cálculo firmado por este servidor y todavía vigente no hace falta repetirlo.
         const quoted =
           signed && signed.k === key
             ? (signed.d as QuotedDelivery)
-            : quotedDelivery(await (point ? quotePoint(point) : quoteShipping(customer.address, customer.city)));
+            : quotedDelivery(await (point ? quotePoint(point, from) : quoteShipping(customer.address, customer.city, customer.province, from)));
         const fee = shippingFee(quoted?.km ?? null, shippingSettings, productsTotal(input.items, catalog.get().products));
         input.delivery = quoted
           ? { method: 'shipping', ...quoted, fee }
@@ -128,6 +140,7 @@ export function createRouter(store: DataStore, catalog: CatalogRepository, auth:
       } else {
         input.delivery = { method: 'pickup', km: null, fee: 0 };
       }
+      if (local) input.delivery.originAddress = local.address;
       // Si otro pedido o un cambio del panel se guardó al mismo tiempo, se reintenta con los datos frescos.
       let order: Order | undefined;
       for (let attempt = 0; !order; attempt += 1) {
@@ -381,7 +394,8 @@ export function createRouter(store: DataStore, catalog: CatalogRepository, auth:
       if (!order) throw new HttpError(404, 'Pedido no encontrado.');
       if (order.delivery?.method === 'pickup') throw new HttpError(400, 'Este pedido se retira en el local.');
       const { delivery, customer } = order;
-      res.json(await (delivery?.point ? quotePoint(delivery.point) : quoteShipping(customer.address, customer.city)));
+      const from = localFor(customer.province)?.point;
+      res.json(await (delivery?.point ? quotePoint(delivery.point, from) : quoteShipping(customer.address, customer.city, customer.province, from)));
     }),
   );
 

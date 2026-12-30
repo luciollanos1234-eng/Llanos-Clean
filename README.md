@@ -57,7 +57,10 @@ En el checkout el cliente puede elegir envío a domicilio o retiro en el local. 
 
 No pegues la clave en el repositorio ni uses un nombre `VITE_` para esa variable. Si no está configurada o el servicio no responde, los pedidos siguen funcionando y el envío queda a coordinar.
 
-La tarifa se edita desde **Administración > Configuración** y depende de los kilómetros calculados. Ahí también se define el monto de compra desde el que el envío es gratis (vacío o 0 lo desactiva). Por defecto, no se cobra por debajo de 2 km y desde esa distancia cuesta $1.000 por kilómetro total (2 km = $2.000). Se puede cotizar cualquier distancia que OpenRouteService pueda ubicar y para la que encuentre una ruta; el checkout y el servidor calculan el mismo importe.
+La tarifa se edita desde **Administración > Configuración** y depende de los kilómetros calculados. Ahí también se define el monto de compra desde el que el envío es gratis (vacío o 0 lo desactiva). Los valores iniciales están en `src/defaults.ts`; no se cobra por debajo de los km configurados y desde ahí se cobra cada kilómetro del total. Se puede cotizar cualquier distancia que OpenRouteService pueda ubicar y para la que encuentre una ruta; el checkout y el servidor calculan el mismo importe.
+
+### WhatsApp y local por provincia
+En **Administración > Configuración > Números secundarios y locales por provincia** cada provincia puede tener su WhatsApp, su local o ambos. Si hay al menos una, el cliente elige su provincia en el checkout: el pedido se envía a ese número, y el envío, la hoja de ruta y el retiro usan ese local. Lo que no se cargue usa el WhatsApp y el local principales (`SHIPPING_ORIGIN_*`). La tarifa por kilómetro es la misma para todos los locales.
 
 ### Hoja de ruta
 Al calcular el envío el cliente ve la hoja de ruta (desde el local hasta su dirección): distancia, tiempo estimado, trazado, pasos y botones "Abrir en Google Maps" e "Imprimir / guardar PDF". El link a la ruta también llega en el mensaje de WhatsApp, en el email y en el panel de admin (pedido → "Ver ruta en Google Maps"). Es la misma consulta que mide la distancia: no usa cuota extra.

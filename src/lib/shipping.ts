@@ -19,6 +19,8 @@ export interface DeliveryInfo {
   routeUrl?: string;
   /** Punto de entrega usado para medir la distancia. */
   point?: GeoPoint;
+  /** Local de la provincia que atiende el pedido (vacío: el principal). */
+  originAddress?: string;
   /** El cliente marcó el punto en el mapa: el precio depende de esa marca, no de la dirección escrita. */
   pinned?: boolean;
   /** Se encontró la calle pero no la altura exacta. */

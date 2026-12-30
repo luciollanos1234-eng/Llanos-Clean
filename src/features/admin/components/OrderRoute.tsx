@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { contactFor, fullAddress } from '@/lib/provinces';
 import { RouteSheetView } from '@/components/RouteSheetView';
 import { useStoreSettings } from '@/hooks/StoreSettingsProvider';
 import { formatMoney } from '@/lib/format';
@@ -38,8 +39,10 @@ export function OrderRoute({ order, itemNames }: { order: Order; itemNames: stri
   };
 
   const { customer, delivery } = order;
-  const address = [customer.address, customer.city].filter(Boolean).join(', ');
+  const address = fullAddress(customer);
   const fee = delivery?.fee ?? null;
+  // El mismo local que usa el servidor para calcular esta ruta.
+  const originAddress = contactFor(store.provinceContacts, customer.province)?.local?.address ?? store.address;
 
   return (
     <div className="flex flex-col items-start gap-3">
@@ -53,7 +56,7 @@ export function OrderRoute({ order, itemNames }: { order: Order; itemNames: stri
             route={quote.route}
             km={quote.km}
             title={`Hoja de ruta · Pedido N° ${order.number} · ${store.name}`}
-            originLabel={`${store.name} · ${store.address}`}
+            originLabel={`${store.name} · ${originAddress}`}
             destinationLabel={quote.pinned ? `${address} (ubicación marcada por el cliente)` : address}
             printDetails={[
               ['Cliente', customer.name],
