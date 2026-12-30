@@ -1,14 +1,21 @@
 import { existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { createAuth } from './auth.js';
 import type { Config } from './config';
 import type { DataStore } from './db';
 import type { CatalogRepository } from './catalog';
 import { HttpError } from './errors.js';
+import { localMedia, type MediaStorage } from './media.js';
 import { createRouter } from './routes.js';
 
-export function createApp(config: Config, store: DataStore, catalog: CatalogRepository, serveFrontend = true) {
+export function createApp(
+  config: Config,
+  store: DataStore,
+  catalog: CatalogRepository,
+  serveFrontend = true,
+  media: MediaStorage = localMedia(join(dirname(config.dataFile), 'uploads')),
+) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', config.trustProxy ? 1 : false);
@@ -67,7 +74,7 @@ export function createApp(config: Config, store: DataStore, catalog: CatalogRepo
     return next();
   });
 
-  app.use('/api', createRouter(store, catalog, createAuth(config)));
+  app.use('/api', createRouter(store, catalog, createAuth(config), media));
   app.use('/api', (_req, _res, next) => next(new HttpError(404, 'Ruta no encontrada.')));
 
   // En producción el mismo servidor entrega la tienda compilada (npm run build).

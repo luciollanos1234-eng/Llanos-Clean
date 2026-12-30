@@ -1,9 +1,9 @@
 import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { formatMoney } from '@/lib/format';
-import { isValidImageUrl } from '@/lib/imageUrl';
 import { finalPrice } from '@/lib/pricing';
 import type { Category, CategoryId, Product, ProductDraft } from '@/types';
 import { cardClass, inputClass, labelClass, primaryButton, secondaryButton, tdClass, thClass } from '../ui';
+import { MediaField } from './MediaField';
 
 interface ProductsTabProps {
   products: Product[];
@@ -23,6 +23,7 @@ const emptyDraft = (categories: Category[]): ProductDraft => ({
   discount: 0,
   description: '',
   image: '',
+  video: '',
 });
 
 function draftFromProduct(product: Product): ProductDraft {
@@ -38,8 +39,9 @@ export function ProductsTab({ products, categories, onAdd, onEdit }: ProductsTab
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [failedPreviewUrl, setFailedPreviewUrl] = useState<string | null>(null);
-  const previewUrl = draft.image?.trim() ?? '';
+  const [uploading, setUploading] = useState({ image: false, video: false });
+  /** Cambia al pasar a otro producto: reinicia los campos de archivos y descarta subidas a medias. */
+  const [formVersion, setFormVersion] = useState(0);
 
   const visible = useMemo(() => {
     const term = query.trim().toLowerCase();
@@ -50,12 +52,14 @@ export function ProductsTab({ products, categories, onAdd, onEdit }: ProductsTab
   }, [products, query]);
 
   const reset = () => {
+    setFormVersion((version) => version + 1);
     setEditingId(null);
     setDraft(emptyDraft(categories));
     setError(null);
   };
 
   const startEditing = (product: Product) => {
+    setFormVersion((version) => version + 1);
     setEditingId(product.id);
     setDraft(draftFromProduct(product));
     setError(null);
@@ -133,41 +137,37 @@ export function ProductsTab({ products, categories, onAdd, onEdit }: ProductsTab
             Publicado en la tienda
           </label>
           <div className="flex flex-col gap-1 sm:col-span-2">
-            <label htmlFor="product-image" className={labelClass}>Foto (opcional)</label>
-            <input id="product-image" type="text" inputMode="url" value={draft.image ?? ''} onChange={(e) => { setDraft({ ...draft, image: e.target.value }); setFailedPreviewUrl(null); }} maxLength={400} placeholder="/productos/limpiavidrios.jpg o https://…" className={inputClass} />
-            <span className="text-xs text-muted">Subí la foto a la carpeta public/productos del proyecto y escribí su ruta, o pegá un link https. Mejor cuadrada, fondo claro y menos de 300 KB.</span>
-            {previewUrl && !isValidImageUrl(previewUrl) && (
-              <p role="status" className="text-sm text-danger">Ingresá una ruta que empiece con / o una URL https válida.</p>
-            )}
-            {previewUrl && isValidImageUrl(previewUrl) && (
-              <div className="mt-2 flex flex-col gap-2">
-                <span className="text-sm font-semibold">Vista previa</span>
-                {failedPreviewUrl === previewUrl ? (
-                  <p role="status" className="text-sm text-danger">No se pudo cargar la imagen. Revisá la ruta o la URL.</p>
-                ) : (
-                  <img
-                    key={previewUrl}
-                    src={previewUrl}
-                    alt={`Vista previa de ${draft.name || 'producto'}`}
-                    decoding="async"
-                    className="h-40 w-full max-w-xs rounded-lg border border-line bg-white object-contain p-2"
-                    onError={() => setFailedPreviewUrl(previewUrl)}
-                  />
-                )}
-              </div>
-            )}
-          </div>
-          <div className="flex flex-col gap-1 sm:col-span-2">
             <label htmlFor="product-description" className={labelClass}>Descripción</label>
             <textarea id="product-description" value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} maxLength={500} rows={3} className={`${inputClass} h-auto py-2`} />
           </div>
         </div>
 
+        <div key={formVersion} className="grid grid-cols-1 gap-5 md:grid-cols-2">
+          <MediaField
+            id="product-image"
+            kind="image"
+            label="Foto (opcional)"
+            help="Mejor cuadrada y con fondo claro. Se achica sola para que la tienda cargue rápido."
+            value={draft.image ?? ''}
+            onChange={(image) => setDraft((current) => ({ ...current, image }))}
+            onUploading={(image) => setUploading((current) => ({ ...current, image }))}
+          />
+          <MediaField
+            id="product-video"
+            kind="video"
+            label="Video (opcional)"
+            help="MP4 o WebM de hasta 50 MB. Se ve en el detalle del producto."
+            value={draft.video ?? ''}
+            onChange={(video) => setDraft((current) => ({ ...current, video }))}
+            onUploading={(video) => setUploading((current) => ({ ...current, video }))}
+          />
+        </div>
+
         {error && <p role="alert" className="text-sm font-medium text-danger">{error}</p>}
         {message && <p role="status" className="text-sm font-medium text-wa">{message}</p>}
         <div className="flex flex-wrap gap-2">
-          <button type="submit" disabled={busy} className={primaryButton}>
-            {busy ? 'Guardando…' : editingId ? 'Guardar cambios' : 'Agregar producto'}
+          <button type="submit" disabled={busy || uploading.image || uploading.video} className={primaryButton}>
+            {busy ? 'Guardando…' : uploading.image || uploading.video ? 'Esperando el archivo…' : editingId ? 'Guardar cambios' : 'Agregar producto'}
           </button>
           {editingId && <button type="button" onClick={reset} className={secondaryButton}>Cancelar edición</button>}
         </div>

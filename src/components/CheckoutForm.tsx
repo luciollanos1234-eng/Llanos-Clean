@@ -23,7 +23,7 @@ const fieldClass =
   'rounded-[10px] border border-field bg-white px-3.5 text-[15px] text-ink dark:bg-slate-900';
 
 export function CheckoutForm({ lines, totalUnits, total, onOrderSent }: CheckoutFormProps) {
-  const { store, shipping: shippingSettings, origin } = useStoreSettings();
+  const { store, shipping: shippingSettings, origin, outOfStock } = useStoreSettings();
   const [customer, setCustomer] = useState<CustomerData>(EMPTY_CUSTOMER);
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
@@ -57,7 +57,7 @@ export function CheckoutForm({ lines, totalUnits, total, onOrderSent }: Checkout
     ? {
         method,
         km: quoteKm,
-        fee: shippingFee(quoteKm, shippingSettings),
+        fee: shippingFee(quoteKm, shippingSettings, total),
         resolvedAddress: quote?.status === 'ok' ? quote.label : undefined,
         routeUrl: quote?.status === 'ok' ? quote.route?.routeUrl : undefined,
       }
@@ -108,6 +108,7 @@ export function CheckoutForm({ lines, totalUnits, total, onOrderSent }: Checkout
 
   const missing: string[] = [];
   if (lines.length === 0) missing.push('agregá al menos un producto');
+  if (lines.some((line) => outOfStock.has(line.product.id))) missing.push('quitá los productos sin stock');
   if (!firstName.trim()) missing.push('tu nombre');
   if (!lastName.trim()) missing.push('tu apellido');
   if (shipping && !customer.address.trim()) missing.push('la dirección de envío');
@@ -149,6 +150,7 @@ export function CheckoutForm({ lines, totalUnits, total, onOrderSent }: Checkout
       orderNumber,
       delivery: finalDelivery,
       store,
+      storeUrl: window.location.origin,
     });
     const url = buildWhatsAppUrl(store.whatsappNumber, message);
 
@@ -179,7 +181,7 @@ export function CheckoutForm({ lines, totalUnits, total, onOrderSent }: Checkout
   return (
     <form
       onSubmit={(event) => event.preventDefault()}
-      className="flex min-w-0 flex-[1_1_320px] flex-col gap-3 rounded-[14px] bg-surface p-5"
+      className="flex min-w-0 flex-[1_1_320px] flex-col gap-3 rounded-[14px] bg-surface p-3 sm:p-5"
     >
       <h3 className="font-display text-xl font-semibold">Entrega</h3>
 
@@ -305,7 +307,10 @@ export function CheckoutForm({ lines, totalUnits, total, onOrderSent }: Checkout
                 </>
               )}
               {quote.status === 'not_found' && 'No encontramos esa dirección. Marcá tu casa en el mapa y calculamos el envío.'}
-              {quote.status === 'unavailable' && 'No pudimos calcular la distancia ahora. El envío se coordina por WhatsApp.'}
+              {quote.status === 'unavailable' &&
+                (delivery.fee === 0
+                  ? 'No pudimos calcular la distancia ahora, pero tu envío es gratis.'
+                  : 'No pudimos calcular la distancia ahora. El envío se coordina por WhatsApp.')}
             </p>
           )}
           {pickerOpen && (

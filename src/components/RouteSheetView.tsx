@@ -34,7 +34,7 @@ export function RouteSheetView({ route, km, title, originLabel, destinationLabel
         {route.minutes ? ` · unos ${route.minutes} min en auto` : ''}
       </p>
       {destination && (
-        <Suspense fallback={<p role="status" className="grid h-72 place-items-center text-muted sm:h-80">Cargando mapa…</p>}>
+        <Suspense fallback={<p role="status" className="grid h-80 place-items-center text-muted sm:h-96">Cargando mapa…</p>}>
           <SatelliteMap origin={origin} destination={destination} path={route.path} label="Mapa satelital con la ruta desde el local hasta la entrega" />
         </Suspense>
       )}

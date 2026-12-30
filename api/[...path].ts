@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import { createApp } from '../server/app.js';
 import { loadConfig } from '../server/config.js';
+import { blobMedia } from '../server/media.js';
 import { isValidAdminPasswordHash } from '../server/password.js';
 import { refreshPlan } from '../server/refresh-plan.js';
 import { openVercelCatalogStore, openVercelDataStore } from '../server/vercel-stores.js';
@@ -18,7 +19,7 @@ const initialize = async () => {
     console.error('ADMIN_PASSWORD_HASH inválido; el acceso administrativo permanecerá deshabilitado.');
   }
   const [store, catalog] = await Promise.all([openVercelDataStore(), openVercelCatalogStore()]);
-  const app = createApp(config, store, catalog, false);
+  const app = createApp(config, store, catalog, false, blobMedia);
   return { app, store, catalog };
 };
 

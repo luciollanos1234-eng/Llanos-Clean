@@ -2,6 +2,7 @@ import { formatMoney } from '@/lib/format';
 import type { CartLine } from '@/types';
 import { CartLineRow } from './CartLineRow';
 import { CheckoutForm } from './CheckoutForm';
+import { FreeShippingNote } from './FreeShippingNote';
 
 interface CartSectionProps {
   lines: CartLine[];
@@ -40,6 +41,9 @@ export function CartSection({ lines, totalUnits, total, onQuantityChange, onRemo
             </span>
             <span className="font-display text-[28px] font-bold">Total: {formatMoney(total)}</span>
           </div>
+          {lines.length > 0 && (
+            <FreeShippingNote total={total} className="text-sm font-semibold text-brand-dark dark:text-teal-200" />
+          )}
         </div>
 
         <CheckoutForm lines={lines} totalUnits={totalUnits} total={total} onOrderSent={onOrderSent} />

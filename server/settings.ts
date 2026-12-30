@@ -62,5 +62,15 @@ export function parseShippingSettings(raw: unknown, current: ShippingSettings = 
     throw new HttpError(400, 'El precio por kilómetro debe ser un monto válido.');
   }
 
-  return { chargeFromKm, pricePerKm };
+  const freeFromAmount = body.freeFromAmount === undefined ? current.freeFromAmount : body.freeFromAmount;
+  if (
+    typeof freeFromAmount !== 'number' ||
+    !Number.isFinite(freeFromAmount) ||
+    freeFromAmount < 0 ||
+    freeFromAmount > MAX_MONEY
+  ) {
+    throw new HttpError(400, 'El monto para el envío gratis debe ser un monto válido.');
+  }
+
+  return { chargeFromKm, pricePerKm, freeFromAmount };
 }

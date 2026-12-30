@@ -1,5 +1,6 @@
 import { formatMoney } from '@/lib/format';
 import type { CartLine } from '@/types';
+import { useStoreSettings } from '@/hooks/StoreSettingsProvider';
 
 interface CartLineRowProps {
   line: CartLine;
@@ -12,6 +13,7 @@ const stepButton =
 
 export function CartLineRow({ line, onQuantityChange, onRemove }: CartLineRowProps) {
   const { product, quantity, unitPrice, subtotal } = line;
+  const soldOut = useStoreSettings().outOfStock.has(product.id);
 
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-line pb-4">
@@ -21,6 +23,7 @@ export function CartLineRow({ line, onQuantityChange, onRemove }: CartLineRowPro
           Modelo {product.model} · Cód. {product.code} · {product.size}
         </span>
         <span className="text-[13px] text-muted">{formatMoney(unitPrice)} c/u</span>
+        {soldOut && <span className="text-[13px] font-semibold text-danger">Sin stock: quitalo para continuar</span>}
       </div>
 
       <div className="flex items-center gap-2">
@@ -39,7 +42,8 @@ export function CartLineRow({ line, onQuantityChange, onRemove }: CartLineRowPro
           type="button"
           aria-label={`Agregar una unidad de ${product.name}`}
           onClick={() => onQuantityChange(product.id, quantity + 1)}
-          className={stepButton}
+          disabled={soldOut}
+          className={`${stepButton} disabled:cursor-not-allowed disabled:opacity-50`}
         >
           +
         </button>

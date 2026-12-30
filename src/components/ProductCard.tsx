@@ -2,7 +2,8 @@ import { formatMoney } from "@/lib/format";
 import { finalPrice } from "@/lib/pricing";
 import { CATEGORY_COLOR_STYLES } from "@/lib/categoryStyles";
 import type { Category, Product } from "@/types";
-import Swal from "sweetalert2";
+import { showAddedToCart } from "@/lib/cartToast";
+import { useStoreSettings } from "@/hooks/StoreSettingsProvider";
 import { Link } from "react-router-dom";
 
 interface ProductCardProps {
@@ -12,6 +13,7 @@ interface ProductCardProps {
 }
 
 export function ProductCard({ product, category, onAdd }: ProductCardProps) {
+  const soldOut = useStoreSettings().outOfStock.has(product.id);
   const onOffer = product.discount > 0;
 
   return (
@@ -28,14 +30,19 @@ export function ProductCard({ product, category, onAdd }: ProductCardProps) {
               alt={`${product.name}, ${product.size}`}
               loading="lazy"
               decoding="async"
-              className="h-full w-full object-contain p-2"
+              className={`h-full w-full object-contain p-2 ${soldOut ? "opacity-50 grayscale" : ""}`}
             />
             <span
-              className={`absolute left-3 top-3 max-w-[60%] truncate rounded-full px-2.5 py-1 text-xs font-semibold ${CATEGORY_COLOR_STYLES[category.color]}`}
+              className={`absolute left-3 top-3 max-w-[55%] truncate rounded-full px-2.5 py-1 text-xs font-semibold ${CATEGORY_COLOR_STYLES[category.color]}`}
             >
               {category.label}
             </span>
-            {onOffer && (
+            {soldOut && (
+              <span className="absolute right-3 top-3 rounded-full bg-slate-800 px-2.5 py-1 text-xs font-semibold text-white">
+                Sin stock
+              </span>
+            )}
+            {onOffer && !soldOut && (
               <span className="absolute right-3 top-3 rounded-full bg-offer px-2.5 py-1 text-xs font-semibold text-white">
                 -{product.discount}%
               </span>
@@ -51,7 +58,12 @@ export function ProductCard({ product, category, onAdd }: ProductCardProps) {
           <span className="break-words font-display text-2xl font-bold tracking-tight sm:text-[30px]">
             {product.model}
           </span>
-          {onOffer && (
+          {soldOut && (
+            <span className="absolute right-3 top-3 rounded-full bg-slate-800 px-2.5 py-1 text-xs font-semibold text-white">
+              Sin stock
+            </span>
+          )}
+          {onOffer && !soldOut && (
             <span className="absolute right-3 top-3 rounded-full bg-offer px-2.5 py-1 text-xs font-semibold text-white">
               -{product.discount}%
             </span>
@@ -95,27 +107,14 @@ export function ProductCard({ product, category, onAdd }: ProductCardProps) {
       <div className="px-3 pb-3 sm:px-4 sm:pb-4">
         <button
           type="button"
+          disabled={soldOut}
           onClick={() => {
             onAdd(product.id);
-
-            void Swal.fire({
-              icon: "success",
-              title: "Agregado al carrito",
-              text: product.name,
-              timer: 1500,
-              showConfirmButton: false,
-              width: "min(90vw, 26rem)",
-              padding: "1.25rem",
-              customClass: {
-                popup: "rounded-2xl",
-                title: "text-lg sm:text-xl",
-                htmlContainer: "break-words text-sm sm:text-base",
-              },
-            });
+            showAddedToCart(product.name);
           }}
-          className="min-h-11 w-full rounded-[10px] bg-brand px-2 text-xs font-semibold text-white transition-colors hover:bg-brand-dark sm:px-3 sm:text-sm"
+          className="min-h-11 w-full rounded-[10px] bg-brand px-2 text-xs font-semibold text-white transition-colors hover:bg-brand-dark disabled:cursor-not-allowed disabled:bg-wa-off sm:px-3 sm:text-sm"
         >
-          Agregar al pedido
+          {soldOut ? "Sin stock" : "Agregar al pedido"}
         </button>
       </div>
     </article>
