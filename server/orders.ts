@@ -85,6 +85,15 @@ export function parseOrderInput(raw: unknown, products: Product[]): OrderInput {
   };
 }
 
+/** Total de los productos con los precios vigentes, para saber si corresponde envío gratis. */
+export function productsTotal(items: OrderInput['items'], products: Product[]): number {
+  const productById = new Map(products.map((product) => [product.id, product]));
+  return items.reduce((sum, { productId, quantity }) => {
+    const product = productById.get(productId);
+    return product ? sum + quantity * finalPrice(product) : sum;
+  }, 0);
+}
+
 /** Crea el pedido pendiente con los precios vigentes del servidor. */
 export function createOrder(data: ServerData, input: OrderInput, products: Product[]): Order {
   const productById = new Map(products.map((product) => [product.id, product]));

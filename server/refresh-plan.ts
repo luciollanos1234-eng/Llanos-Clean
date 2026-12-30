@@ -4,7 +4,7 @@
  */
 export function refreshPlan(url: string): { data: boolean; catalog: boolean } {
   const path = url.split('?')[0].replace(/\/+$/, '');
-  if (path === '/api/health' || path === '/api/shipping/quote' || path.startsWith('/api/auth/')) {
+  if (path === '/api/health' || path === '/api/shipping/quote' || path.startsWith('/api/auth/') || /^\/api\/(admin\/)?media/.test(path)) {
     return { data: false, catalog: false };
   }
   if (path === '/api/products') return { data: false, catalog: true };

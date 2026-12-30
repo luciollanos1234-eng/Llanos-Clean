@@ -1,4 +1,4 @@
-import type { Category, Product } from '@/types';
+import type { Category, Product, Tip } from '@/types';
 import type { ShippingSettings, StoreProfile } from '@/types';
 import type { DeliveryInfo } from '@/lib/shipping';
 
@@ -130,4 +130,5 @@ export interface ServerData extends AdminData {
 export interface AdminSnapshot extends ServerData {
   categories: Category[];
   products: Product[];
+  tips: Tip[];
 }

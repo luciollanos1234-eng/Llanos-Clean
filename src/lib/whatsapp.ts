@@ -12,6 +12,8 @@ interface OrderSummary {
   orderNumber?: number | null;
   delivery: DeliveryInfo;
   store: StoreProfile;
+  /** Dirección de la tienda, para que el cliente pueda volver desde el chat. */
+  storeUrl?: string;
 }
 
 /** El cliente escribe texto libre: sin saltos ni asteriscos que rompan el formato del mensaje. */
@@ -26,6 +28,7 @@ export function buildOrderMessage({
   orderNumber,
   delivery,
   store,
+  storeUrl,
 }: OrderSummary): string {
   const pickup = delivery.method === 'pickup';
   const deliveryRows = pickup
@@ -60,6 +63,7 @@ export function buildOrderMessage({
       : `*TOTAL A PAGAR: ${formatMoney(total + delivery.fee)}*`,
     ...(store.paymentMethods ? [`*Medios de pago:* ${store.paymentMethods}`] : []),
     ...(!pickup && delivery.routeUrl ? ['', '*Cómo llegar (satélite):*', delivery.routeUrl] : []),
+    ...(storeUrl ? ['', `Volver a la tienda: ${storeUrl}`] : []),
   ].join('\n');
 }
 

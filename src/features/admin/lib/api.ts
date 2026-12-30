@@ -1,4 +1,4 @@
-import type { CategoryDraft, ProductCatalog, ProductDraft } from '@/types';
+import type { CategoryDraft, ProductCatalog, ProductDraft, TipDraft } from '@/types';
 import type { AdminSnapshot, ServerData, NewMovement, OrderStatus } from '../types';
 import type { ShippingSettings, StoreProfile } from '@/types';
 import type { ShippingQuote } from '@/lib/ordersApi';
@@ -14,14 +14,16 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
+async function request<T>(method: string, url: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+  const file = body instanceof Blob;
   let response: Response;
   try {
     response = await fetch(url, {
       method,
       credentials: 'include',
-      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: body === undefined ? undefined : { 'Content-Type': file ? body.type : 'application/json' },
+      body: body === undefined ? undefined : file ? body : JSON.stringify(body),
+      signal,
     });
   } catch {
     throw new ApiError(0, 'No se pudo conectar con el servidor.');
@@ -55,6 +57,10 @@ export const adminApi = {
 
   getData: () => request<AdminSnapshot>('GET', '/api/admin/data'),
   getLive: () => request<ServerData>('GET', '/api/admin/live'),
+  createMedia: (type: string, size: number) =>
+    request<{ name: string; mode: 'blob' | 'server' }>('POST', '/api/admin/media', { type, size }),
+  saveMedia: (name: string, content: Blob, signal: AbortSignal) =>
+    request<{ ok: true }>('PUT', `/api/admin/media-file?name=${encodeURIComponent(name)}`, content, signal),
   restoreBackup: (backup: unknown) => request<AdminSnapshot>('POST', '/api/admin/backup/restore', backup),
   addCategory: (category: CategoryDraft) => request<AdminSnapshot>('POST', '/api/admin/categories', category),
   editCategory: (id: string, category: CategoryDraft) =>
@@ -64,6 +70,9 @@ export const adminApi = {
   addProduct: (product: ProductDraft) => request<AdminSnapshot>('POST', '/api/admin/products', product),
   editProduct: (id: string, product: ProductDraft) =>
     request<AdminSnapshot>('PUT', `/api/admin/products/${encodeURIComponent(id)}`, product),
+  addTip: (tip: TipDraft) => request<AdminSnapshot>('POST', '/api/admin/tips', tip),
+  editTip: (id: string, tip: TipDraft) => request<AdminSnapshot>('PUT', `/api/admin/tips/${encodeURIComponent(id)}`, tip),
+  deleteTip: (id: string) => request<AdminSnapshot>('DELETE', `/api/admin/tips/${encodeURIComponent(id)}`),
   addMovement: (movement: NewMovement) => request<AdminSnapshot>('POST', '/api/admin/movements', movement),
   updateMovement: (id: string, movement: NewMovement) =>
     request<AdminSnapshot>('PUT', `/api/admin/movements/${encodeURIComponent(id)}`, movement),

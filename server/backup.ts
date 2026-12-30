@@ -108,7 +108,7 @@ export function parseAdminBackup(raw: unknown): { data: ServerData; catalog: Pro
   if (!isRecord(raw)) throw new HttpError(400, 'El archivo no es un respaldo válido.');
   let catalog: ProductCatalog;
   try {
-    catalog = parseCatalog({ categories: raw.categories, products: raw.products });
+    catalog = parseCatalog({ categories: raw.categories, products: raw.products, tips: raw.tips });
   } catch (error) {
     throw new HttpError(400, error instanceof Error ? error.message : 'El catálogo del respaldo es inválido.');
   }

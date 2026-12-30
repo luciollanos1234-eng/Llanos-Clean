@@ -7,6 +7,7 @@ import { downloadFile, ledgerToCsv } from '../lib/export';
 import type { SettingsPatch } from '../lib/api';
 import type { AdminSnapshot } from '../types';
 import { cardClass, inputClass, labelClass, primaryButton, secondaryButton } from '../ui';
+import { MediaField } from './MediaField';
 
 interface SettingsTabProps {
   data: AdminSnapshot;
@@ -37,6 +38,7 @@ export function SettingsTab({
   const [busy, setBusy] = useState(false);
   const [store, setStore] = useState<StoreProfile>(data.settings.store);
   const [shipping, setShipping] = useState<ShippingSettings>(data.settings.shipping);
+  const [logoUploading, setLogoUploading] = useState(false);
   const [storeDirty, setStoreDirty] = useState(false);
   const [shippingDirty, setShippingDirty] = useState(false);
   const [storeMessage, setStoreMessage] = useState<Message | null>(null);
@@ -193,15 +195,22 @@ export function SettingsTab({
             Texto de portada
             <textarea rows={3} value={store.heroSubtitle} maxLength={320} onChange={(e) => updateStore('heroSubtitle', e.target.value)} className={inputClass} />
           </label>
-          <label className="flex flex-col gap-1 text-sm font-semibold md:col-span-2">
-            Logo (ruta local como /productos/logo.png o URL https; vacío usa el logo actual)
-            <input value={store.logoUrl} maxLength={500} onChange={(e) => updateStore('logoUrl', e.target.value)} className={inputClass} placeholder="https://... o /productos/logo.png" />
-          </label>
+          <div className="md:col-span-2">
+            <MediaField
+              id="store-logo"
+              kind="image"
+              label="Logo"
+              help="Elegí una imagen o pegá un link. Vacío usa el logo actual."
+              value={store.logoUrl}
+              onChange={(value) => updateStore('logoUrl', value)}
+              onUploading={setLogoUploading}
+            />
+          </div>
         </div>
         {storeMessage && <p role={storeMessage.ok ? 'status' : 'alert'} className={`text-sm font-medium ${storeMessage.ok ? 'text-wa' : 'text-danger'}`}>{storeMessage.text}</p>}
         <div>
-          <button type="submit" disabled={configurationBusy} className={primaryButton}>
-            {configurationBusy ? 'Guardando…' : 'Guardar datos de tienda'}
+          <button type="submit" disabled={configurationBusy || logoUploading} className={primaryButton}>
+            {configurationBusy ? 'Guardando…' : logoUploading ? 'Esperando el archivo…' : 'Guardar datos de tienda'}
           </button>
         </div>
       </form>
@@ -214,7 +223,7 @@ export function SettingsTab({
         <div>
           <h2 className="font-display text-xl font-semibold">Tarifas de envío</h2>
           <p className="mt-1 text-sm text-muted">
-            El importe depende únicamente de los kilómetros calculados para la dirección. No hay límite de distancia ni mínimo de compra.
+            El importe depende de los kilómetros calculados para la dirección, sin límite de distancia. Desde el monto de envío gratis, no se cobra a ninguna distancia.
           </p>
         </div>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -238,6 +247,18 @@ export function SettingsTab({
               step="any"
               value={shipping.pricePerKm}
               onChange={(e) => updateShipping('pricePerKm', Number(e.target.value))}
+              className={inputClass}
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-sm font-semibold md:col-span-2">
+            Envío gratis en compras desde ($)
+            <input
+              type="number"
+              min={0}
+              step="any"
+              value={shipping.freeFromAmount || ''}
+              onChange={(e) => updateShipping('freeFromAmount', Number(e.target.value))}
+              placeholder="Vacío: sin envío gratis"
               className={inputClass}
             />
           </label>

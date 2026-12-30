@@ -17,6 +17,8 @@ test('writes a readable shipping message with a satellite link', () => {
   assert.match(message, /• 2 x Lavandina - 1 L \(Cód\. 1001\)\n   \$ 2\.500 c\/u = \$ 5\.000/);
   assert.match(message, /\*TOTAL A PAGAR: \$ 11\.200\*/);
   assert.ok(message.endsWith(routeUrl));
+  const withLink = buildOrderMessage({ ...base, delivery: { method: 'pickup', km: null, fee: 0 }, storeUrl: 'https://tienda.test' });
+  assert.ok(withLink.endsWith('\n\nVolver a la tienda: https://tienda.test'));
   assert.equal(new URL(buildWhatsAppUrl('5493810000000', message)).searchParams.get('text'), message);
 });
 

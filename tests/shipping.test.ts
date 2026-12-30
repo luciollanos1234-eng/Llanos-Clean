@@ -33,5 +33,15 @@ test('migrates saved flat-distance settings to the per-kilometer defaults', () =
   assert.deepEqual(migrated.settings.shipping, {
     chargeFromKm: 2,
     pricePerKm: 1000,
+    freeFromAmount: 0,
   });
+});
+
+test('ships for free from the configured purchase amount, at any distance', () => {
+  const settings = { ...DEFAULT_SHIPPING_SETTINGS, freeFromAmount: 30_000 };
+  assert.equal(shippingFee(10, settings, 29_999), 10_000);
+  assert.equal(shippingFee(10, settings, 30_000), 0);
+  assert.equal(shippingFee(10, settings, 29_999.9999999), 0);
+  assert.equal(shippingFee(null, settings, 30_000), 0);
+  assert.equal(shippingFee(10, DEFAULT_SHIPPING_SETTINGS, 1_000_000), 10_000);
 });

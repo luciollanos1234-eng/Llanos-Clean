@@ -62,10 +62,19 @@ export interface RouteSheet {
   routeUrl: string;
 }
 
+/** Cuánto falta comprar para el envío gratis: 0 si ya se alcanzó, null si la promoción está desactivada. */
+export function missingForFreeShipping(productsTotal: number, settings: ShippingSettings): number | null {
+  if (!(settings.freeFromAmount > 0)) return null;
+  // Los descuentos dejan decimales mínimos: se compara el total redondeado, como lo ve el cliente.
+  return Math.max(0, settings.freeFromAmount - Math.round(productsTotal));
+}
+
 export function shippingFee(
   km: number | null,
   settings: ShippingSettings = DEFAULT_SHIPPING_SETTINGS,
+  productsTotal = 0,
 ): number | null {
+  if (missingForFreeShipping(productsTotal, settings) === 0) return 0;
   if (km === null || !Number.isFinite(km) || km < 0) return null;
   if (km < settings.chargeFromKm) return 0;
   return Math.round(km * settings.pricePerKm);

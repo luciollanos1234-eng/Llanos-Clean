@@ -1,3 +1,5 @@
+import { isVideoFile, youtubeId } from '@/lib/video';
+
 interface TipVideoProps {
   url: string;
   title: string;
@@ -5,16 +7,31 @@ interface TipVideoProps {
 }
 
 const isSafeUrl = (value: string) => /^(\/(?!\/)|https:\/\/)/.test(value);
-const isVideoFile = (value: string) => /\.(mp4|webm|ogg)(\?.*)?$/i.test(value);
 
 export function TipVideo({ url, title, poster }: TipVideoProps) {
   if (!isSafeUrl(url)) return null;
+
+  const youtube = youtubeId(url);
+  if (youtube) {
+    return (
+      <iframe
+        src={`https://www.youtube-nocookie.com/embed/${youtube}`}
+        title={title}
+        loading="lazy"
+        // YouTube rechaza la reproducción si no recibe el sitio de origen.
+        referrerPolicy="strict-origin-when-cross-origin"
+        allow="encrypted-media; picture-in-picture; fullscreen"
+        allowFullScreen
+        className="aspect-video w-full rounded-xl border-0 bg-slate-950"
+      />
+    );
+  }
 
   if (isVideoFile(url)) {
     return (
       <video
         controls
-        preload="none"
+        preload={poster ? 'none' : 'metadata'}
         playsInline
         poster={poster && isSafeUrl(poster) ? poster : undefined}
         aria-label={title}

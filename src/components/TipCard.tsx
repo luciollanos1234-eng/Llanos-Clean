@@ -1,62 +1,40 @@
-import type { Tip } from '@/data/tips';
 import { CATEGORY_COLOR_STYLES } from '@/lib/categoryStyles';
-import { formatMoney } from '@/lib/format';
-import { finalPrice } from '@/lib/pricing';
-import type { Product } from '@/types';
-import { Link } from 'react-router-dom';
+import type { Product, Tip } from '@/types';
+import { TipMedia } from './TipMedia';
+import { TipProduct } from './TipProduct';
 
 interface TipCardProps {
   tip: Tip;
   product?: Product;
   onAdd: (productId: string) => void;
-  onWatch: (tip: Tip) => void;
+  onOpen: (tip: Tip) => void;
 }
 
-export function TipCard({ tip, product, onAdd, onWatch }: TipCardProps) {
+export function TipCard({ tip, product, onAdd, onOpen }: TipCardProps) {
+  const steps = `${tip.steps.length} ${tip.steps.length === 1 ? 'paso' : 'pasos'}`;
   return (
     <article className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-white shadow-sm transition-shadow hover:shadow-md dark:bg-slate-900">
-      <div className="flex aspect-[16/7] min-h-32 items-center justify-center bg-gradient-to-br from-[#0e2a2b] to-[#176d68] sm:aspect-video">
-        <button
-          type="button"
-          onClick={() => onWatch(tip)}
-          aria-label={`Ver video: ${tip.title}`}
-          className="inline-flex min-h-12 items-center gap-3 rounded-full bg-white/15 px-5 text-sm font-bold text-white ring-1 ring-white/30 backdrop-blur transition-colors hover:bg-white/25"
-        >
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <path d="M8 5v14l11-7z" />
-          </svg>
-          Ver video
-        </button>
-      </div>
-      <div className="flex flex-1 flex-col gap-3 p-4 sm:p-5">
-        <span
-          className={`self-start rounded-full px-3 py-1 text-xs font-semibold ${CATEGORY_COLOR_STYLES[tip.color]}`}
-        >
-          {tip.topic}
+      <button type="button" onClick={() => onOpen(tip)} className="flex min-w-0 flex-1 flex-col text-left">
+        <TipMedia tip={tip} />
+        <span className="flex w-full flex-1 flex-col gap-2 p-4 sm:p-5">
+          <span className="flex flex-wrap items-center gap-2 text-xs font-semibold">
+            <span className={`rounded-full px-3 py-1 ${CATEGORY_COLOR_STYLES[tip.color]}`}>{tip.topic}</span>
+            <span className="text-muted">{tip.videoUrl ? `Video · ${steps}` : steps}</span>
+          </span>
+          <span className="break-words font-display text-lg font-bold leading-snug text-ink sm:text-xl">
+            {tip.title}
+          </span>
+          <span className="break-words text-sm leading-relaxed text-muted">{tip.summary}</span>
+          <span className="mt-auto pt-1 text-sm font-bold text-brand-dark dark:text-teal-200">
+            {tip.videoUrl ? 'Ver video y pasos' : 'Ver los pasos'} <span aria-hidden="true">→</span>
+          </span>
         </span>
-        <h3 className="font-display text-lg font-bold leading-snug text-ink sm:text-xl">{tip.title}</h3>
-        <p className="text-sm leading-relaxed text-muted">{tip.summary}</p>
-
-        {product && (
-          <div className="mt-auto flex items-center justify-between gap-3 border-t border-line pt-3">
-            <Link to={`/producto/${product.id}`} className="min-w-0 text-sm text-strong hover:underline">
-              <span className="block text-xs text-muted">Producto del tip</span>
-              <span className="block truncate font-semibold text-ink">{product.name}</span>
-              <span className="block text-xs text-muted">
-                {product.size} · {formatMoney(finalPrice(product))}
-              </span>
-            </Link>
-            <button
-              type="button"
-              onClick={() => onAdd(product.id)}
-              aria-label={`Agregar ${product.name} al pedido`}
-              className="inline-flex min-h-11 flex-none items-center justify-center rounded-lg bg-brand px-3 text-sm font-bold text-white transition-colors hover:bg-brand-dark sm:px-4"
-            >
-              Agregar
-            </button>
-          </div>
-        )}
-      </div>
+      </button>
+      {product && (
+        <div className="mx-4 border-t border-line py-3 sm:mx-5">
+          <TipProduct product={product} onAdd={onAdd} />
+        </div>
+      )}
     </article>
   );
 }
