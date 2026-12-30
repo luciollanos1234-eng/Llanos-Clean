@@ -1,34 +1,24 @@
-import { useMemo, useState } from 'react';
-import { Link, NavLink } from 'react-router-dom';
+import { useState } from 'react';
+import { Link, NavLink, useSearchParams } from 'react-router-dom';
 import { BrandLogo } from '@/components/BrandLogo';
 import { FloatingCart } from '@/components/FloatingCart';
 import { Footer } from '@/components/Footer';
 import { ScrollToTopButton } from '@/components/ScrollToTopButton';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { TipCard } from '@/components/TipCard';
-import { TipVideoDialog } from '@/components/TipVideoDialog';
+import { TipDialog } from '@/components/TipDialog';
+import { TipMedia } from '@/components/TipMedia';
+import { TipProduct } from '@/components/TipProduct';
 import { TopBar } from '@/components/TopBar';
-import { SAFETY_RULES, TIPS, type Tip } from '@/data/tips';
+import { SAFETY_RULES } from '@/data/tips';
 import { useCart } from '@/hooks/useCart';
 import { useProducts } from '@/hooks/useProducts';
 import { useStoreSettings } from '@/hooks/StoreSettingsProvider';
 import { CATEGORY_COLOR_STYLES } from '@/lib/categoryStyles';
-import type { Product } from '@/types';
+import { findTipProduct, normalize } from '@/lib/tips';
+import type { Tip } from '@/types';
 
 const ALL = 'Todos';
-
-const normalize = (value: string) =>
-  value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-
-function findProduct(products: Product[], hint?: string): Product | undefined {
-  if (!hint) return undefined;
-  const needle = normalize(hint.trim());
-  if (!needle) return undefined;
-  return products.find(
-    (product) =>
-      product.active && (normalize(product.name).includes(needle) || normalize(product.code) === needle),
-  );
-}
 
 const navClass = ({ isActive }: { isActive: boolean }) =>
   `flex min-h-11 w-full items-center justify-center rounded-lg px-2 text-xs font-semibold transition-colors sm:w-auto sm:px-4 sm:text-sm ${
@@ -43,14 +33,25 @@ export default function TipsPage() {
   const products = productsData.products;
   const cart = useCart(products);
   const [topic, setTopic] = useState(ALL);
-  const [selectedTip, setSelectedTip] = useState<Tip | null>(null);
+  const [query, setQuery] = useState('');
+  // El tip abierto va en la dirección: se puede compartir y "Atrás" lo cierra.
+  const [params, setParams] = useSearchParams();
+  const { tips } = productsData;
+  const selectedTip = tips.find((tip) => tip.id === params.get('tip'));
+  const openTip = (tip: Tip) => setParams({ tip: tip.id });
 
-  const topics = useMemo(() => [ALL, ...Array.from(new Set(TIPS.map((tip) => tip.topic)))], []);
-  const featured: Tip | undefined = TIPS.find((tip) => tip.featured) ?? TIPS[0];
-  const visible = TIPS.filter((tip) => topic === ALL || tip.topic === topic);
-  const showFeatured = featured !== undefined && visible.includes(featured);
-  const others = showFeatured ? visible.filter((tip) => tip !== featured) : visible;
-  const featuredProduct = featured ? findProduct(products, featured.relatedProduct) : undefined;
+  const topics = [ALL, ...new Set(tips.map((tip) => tip.topic))];
+  const activeTopic = topics.includes(topic) ? topic : ALL;
+  const term = normalize(query);
+  const visible = tips.filter(
+    (tip) =>
+      (activeTopic === ALL || tip.topic === activeTopic) &&
+      (!term || normalize([tip.title, tip.summary, tip.topic, ...tip.steps].join(' ')).includes(term)),
+  );
+  // El destacado solo se separa cuando se ve la lista completa.
+  const featured = activeTopic === ALL && !term ? (tips.find((tip) => tip.featured) ?? tips[0]) : undefined;
+  const others = visible.filter((tip) => tip !== featured);
+  const featuredProduct = featured && findTipProduct(featured, products);
 
   const whatsappNumber = store.whatsappNumber || store.whatsappDisplay.replace(/\D/g, '');
   const consultHref = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(
@@ -89,105 +90,103 @@ export default function TipsPage() {
 
       <main className="flex-1">
         <section className="border-b border-line bg-gradient-to-br from-white via-white to-[#e9f5f2] dark:from-slate-900 dark:via-slate-900 dark:to-slate-800">
-          <div className="mx-auto flex max-w-[1280px] flex-col items-start gap-4 px-4 py-8 sm:px-6 sm:py-12">
-            <span className="rounded-full bg-brand-soft px-3 py-1 text-xs font-bold uppercase tracking-wider text-brand-dark dark:text-teal-200">
-              Consejos prácticos · Llanos Clean
-            </span>
-            <h1 className="max-w-3xl font-display text-3xl font-bold leading-tight text-ink sm:text-5xl">
-              Aprendé a limpiar mejor, con tutoriales en video
-            </h1>
+          <div className="mx-auto flex max-w-[1280px] flex-col gap-4 px-4 py-7 sm:px-6 sm:py-10">
+            <h1 className="max-w-3xl font-display text-3xl font-bold leading-tight text-ink sm:text-5xl">Tips para limpiar mejor</h1>
             <p className="max-w-2xl text-base leading-relaxed text-muted sm:text-lg">
-              Elegí un tema y encontrá recomendaciones sencillas para aprovechar tus productos.
+              Consejos cortos, paso a paso, para aprovechar cada producto.
             </p>
-            <a
-              href="#tutoriales"
-              className="inline-flex min-h-12 items-center justify-center rounded-xl bg-brand px-5 text-sm font-bold text-white transition-colors hover:bg-brand-dark"
-            >
-              Explorar tutoriales
-            </a>
-            <div
-              className="mt-2 flex w-full gap-2 overflow-x-auto pb-2 sm:flex-wrap sm:overflow-visible sm:pb-0"
-              role="group"
-              aria-label="Filtrar por tema"
-            >
-              {topics.map((item) => (
-                <button
-                  key={item}
-                  type="button"
-                  aria-pressed={topic === item}
-                  onClick={() => setTopic(item)}
-                  className={`min-h-11 flex-none rounded-full border px-4 text-sm font-semibold transition-colors sm:px-5 ${
-                    topic === item
-                      ? 'border-brand bg-brand text-white'
-                      : 'border-line bg-white text-strong hover:bg-surface dark:bg-slate-900'
-                  }`}
-                >
-                  {item}
-                </button>
-              ))}
-            </div>
+            <label htmlFor="tips-search" className="sr-only">Buscar tips</label>
+            <input
+              id="tips-search"
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="¿Qué querés limpiar? Vidrios, grasa, baño…"
+              className="h-12 w-full max-w-xl rounded-xl border border-field bg-white px-4 text-base text-ink dark:bg-slate-950"
+            />
+            {topics.length > 2 && (
+              <div
+                className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0"
+                role="group"
+                aria-label="Filtrar por tema"
+              >
+                {topics.map((item) => (
+                  <button
+                    key={item}
+                    type="button"
+                    aria-pressed={activeTopic === item}
+                    onClick={() => setTopic(item)}
+                    className={`min-h-11 flex-none rounded-full border px-4 text-sm font-semibold transition-colors sm:px-5 ${
+                      activeTopic === item
+                        ? 'border-brand bg-brand text-white'
+                        : 'border-line bg-white text-strong hover:bg-surface dark:bg-slate-900'
+                    }`}
+                  >
+                    {item}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         </section>
 
-        <div
-          id="tutoriales"
-          className="mx-auto flex w-full max-w-[1280px] scroll-mt-5 flex-col gap-8 px-4 py-8 sm:gap-10 sm:px-6 sm:py-12"
-        >
-          {showFeatured && featured && (
+        <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-8 px-4 py-8 sm:gap-10 sm:px-6 sm:py-10">
+          {productsData.error && (
+            <p role="alert" className="text-sm font-medium text-danger">
+              No se pudieron actualizar los tips: {productsData.error}{' '}
+              <button type="button" onClick={() => void productsData.refresh()} className="font-bold underline">Reintentar</button>
+            </p>
+          )}
+          {productsData.loading && <p role="status" className="py-12 text-center text-sm font-semibold text-muted">Cargando tips…</p>}
+          {!productsData.loading && !productsData.error && visible.length === 0 && (
+            <div className="rounded-2xl border border-dashed border-field bg-white px-6 py-12 text-center dark:bg-slate-900">
+              <p className="font-semibold text-strong">
+                {tips.length === 0 ? 'Todavía no hay tips publicados.' : 'No encontramos tips con esa búsqueda.'}
+              </p>
+              {tips.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuery('');
+                    setTopic(ALL);
+                  }}
+                  className="mt-3 min-h-11 px-3 text-sm font-bold text-brand-dark underline dark:text-teal-200"
+                >
+                  Ver todos los tips
+                </button>
+              )}
+            </div>
+          )}
+
+          {featured && (
             <section
               aria-labelledby="tip-destacado"
-              className="grid min-w-0 gap-5 overflow-hidden rounded-3xl border border-line bg-white p-4 shadow-sm dark:bg-slate-900 sm:p-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]"
+              className="grid min-w-0 overflow-hidden rounded-3xl border border-line bg-white shadow-sm dark:bg-slate-900 lg:grid-cols-2"
             >
-              <button
-                type="button"
-                onClick={() => setSelectedTip(featured)}
-                aria-label={`Ver video: ${featured.title}`}
-                className="flex aspect-video min-w-0 flex-col items-center justify-center gap-3 rounded-2xl bg-gradient-to-br from-[#0e2a2b] to-[#176d68] text-white transition-colors hover:from-[#124140] hover:to-[#19877f]"
-              >
-                <span className="flex h-16 w-16 items-center justify-center rounded-full bg-white/20 ring-1 ring-white/40">
-                  <svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                    <path d="M8 5v14l11-7z" />
-                  </svg>
-                </span>
-                <span className="font-bold">Ver video destacado</span>
+              <button type="button" tabIndex={-1} aria-hidden="true" onClick={() => openTip(featured)} className="flex min-w-0 items-stretch">
+                <TipMedia tip={featured} large />
               </button>
-              <div className="flex min-w-0 flex-col gap-4">
+              <div className="flex min-w-0 flex-col gap-4 p-4 sm:p-7">
                 <div className="flex flex-wrap gap-2">
-                  <span className="rounded-full bg-offer px-3 py-1 text-xs font-bold uppercase tracking-wider text-white">
-                    Destacado
-                  </span>
+                  <span className="rounded-full bg-brand px-3 py-1 text-xs font-bold text-white">Destacado</span>
                   <span className={`rounded-full px-3 py-1 text-xs font-semibold ${CATEGORY_COLOR_STYLES[featured.color]}`}>
                     {featured.topic}
                   </span>
                 </div>
-                <h2 id="tip-destacado" className="font-display text-2xl font-bold leading-tight text-ink sm:text-3xl">
+                <h2 id="tip-destacado" className="break-words font-display text-2xl font-bold leading-tight text-ink sm:text-3xl">
                   {featured.title}
                 </h2>
-                <p className="text-sm leading-relaxed text-muted sm:text-base">{featured.summary}</p>
+                <p className="break-words text-sm leading-relaxed text-muted sm:text-base">{featured.summary}</p>
                 <button
                   type="button"
-                  onClick={() => setSelectedTip(featured)}
-                  className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand px-4 text-sm font-bold text-white transition-colors hover:bg-brand-dark sm:w-fit sm:px-5"
+                  onClick={() => openTip(featured)}
+                  className="min-h-11 w-full rounded-xl bg-brand px-5 text-sm font-bold text-white transition-colors hover:bg-brand-dark sm:w-fit"
                 >
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                    <path d="M8 5v14l11-7z" />
-                  </svg>
-                  Ver tutorial
+                  {featured.videoUrl ? 'Ver video y pasos' : 'Ver los pasos'}
                 </button>
                 {featuredProduct && (
-                  <div className="mt-auto flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-surface p-4">
-                    <Link to={`/producto/${featuredProduct.id}`} className="min-w-0 hover:underline">
-                      <span className="block text-xs text-muted">Producto del tutorial</span>
-                      <span className="block truncate font-semibold text-ink">{featuredProduct.name}</span>
-                      <span className="block text-sm text-muted">{featuredProduct.size}</span>
-                    </Link>
-                    <button
-                      type="button"
-                      onClick={() => cart.add(featuredProduct.id)}
-                      className="inline-flex min-h-11 items-center justify-center rounded-lg bg-brand px-5 text-sm font-bold text-white transition-colors hover:bg-brand-dark"
-                    >
-                      Agregar al pedido
-                    </button>
+                  <div className="mt-auto rounded-2xl bg-surface p-4">
+                    <TipProduct product={featuredProduct} onAdd={cart.add} />
                   </div>
                 )}
               </div>
@@ -197,17 +196,11 @@ export default function TipsPage() {
           {others.length > 0 && (
             <section aria-labelledby="todos-los-tips" className="flex flex-col gap-5">
               <h2 id="todos-los-tips" className="font-display text-2xl font-bold text-ink">
-                {topic === ALL ? 'Todos los tutoriales' : topic}
+                {term ? `${others.length} ${others.length === 1 ? 'resultado' : 'resultados'}` : featured ? 'Más tips' : activeTopic}
               </h2>
               <div className="grid min-w-0 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
                 {others.map((tip) => (
-                  <TipCard
-                    key={tip.id}
-                    tip={tip}
-                    product={findProduct(products, tip.relatedProduct)}
-                    onAdd={cart.add}
-                    onWatch={setSelectedTip}
-                  />
+                  <TipCard key={tip.id} tip={tip} product={findTipProduct(tip, products)} onAdd={cart.add} onOpen={openTip} />
                 ))}
               </div>
             </section>
@@ -267,10 +260,17 @@ export default function TipsPage() {
         </div>
       </main>
 
-      <Footer />
-      <TipVideoDialog tip={selectedTip} onClose={() => setSelectedTip(null)} />
-      {cart.totalUnits > 0 && <div aria-hidden="true" className="h-20" />}
       <FloatingCart totalUnits={cart.totalUnits} total={cart.total} />
+      <Footer floatingCart={cart.totalUnits > 0} />
+      {selectedTip && (
+        <TipDialog
+          key={selectedTip.id}
+          tip={selectedTip}
+          product={findTipProduct(selectedTip, products)}
+          onAdd={cart.add}
+          onClose={() => setParams({}, { replace: true })}
+        />
+      )}
       <ScrollToTopButton hasFloatingCart={cart.totalUnits > 0} />
     </div>
   );

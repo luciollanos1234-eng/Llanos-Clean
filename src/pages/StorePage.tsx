@@ -77,9 +77,8 @@ export default function StorePage() {
       </main>
 
       <InfoSection />
-      <Footer />
-      {cart.totalUnits > 0 && <div aria-hidden="true" className="h-20" />}
       <FloatingCart totalUnits={cart.totalUnits} total={cart.total} />
+      <Footer floatingCart={cart.totalUnits > 0} />
       <ScrollToTopButton hasFloatingCart={cart.totalUnits > 0} />
     </div>
   );

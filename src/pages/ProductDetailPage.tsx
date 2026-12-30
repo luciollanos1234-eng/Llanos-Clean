@@ -3,17 +3,18 @@ import { ScrollToTopButton } from '@/components/ScrollToTopButton';
 import { TopBar } from '@/components/TopBar';
 import { BrandLogo } from '@/components/BrandLogo';
 import { ThemeToggle } from '@/components/ThemeToggle';
+import { TipVideo } from '@/components/TipVideo';
 import { useCart } from '@/hooks/useCart';
 import { useProducts } from '@/hooks/useProducts';
 import { CATEGORY_COLOR_STYLES } from '@/lib/categoryStyles';
 import { formatMoney } from '@/lib/format';
 import { finalPrice } from '@/lib/pricing';
 import { Link, useParams } from 'react-router-dom';
-import Swal from 'sweetalert2';
+import { showAddedToCart } from '@/lib/cartToast';
 import { useStoreSettings } from '@/hooks/StoreSettingsProvider';
 
 export default function ProductDetailPage() {
-  const { store } = useStoreSettings();
+  const { store, outOfStock } = useStoreSettings();
   const { productId } = useParams();
   const productsData = useProducts();
   const cart = useCart(productsData.products);
@@ -22,23 +23,12 @@ export default function ProductDetailPage() {
     ? productsData.categories.find((item) => item.id === product.category)
     : undefined;
 
+  const soldOut = product !== undefined && outOfStock.has(product.id);
+
   const addToCart = () => {
-    if (!product) return;
+    if (!product || soldOut) return;
     cart.add(product.id);
-    void Swal.fire({
-      icon: 'success',
-      title: 'Agregado al carrito',
-      text: product.name,
-      timer: 1500,
-      showConfirmButton: false,
-      width: 'min(90vw, 26rem)',
-      padding: '1.25rem',
-      customClass: {
-        popup: 'rounded-2xl',
-        title: 'text-lg sm:text-xl',
-        htmlContainer: 'break-words text-sm sm:text-base',
-      },
-    });
+    showAddedToCart(product.name);
   };
 
   return (
@@ -172,6 +162,13 @@ export default function ProductDetailPage() {
                   {product.description}
                 </p>
 
+                {product.video && (
+                  <section aria-label="Video del producto" className="mt-6 max-w-2xl">
+                    <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-strong">Video</h2>
+                    <TipVideo url={product.video} title={product.name} poster={product.image} />
+                  </section>
+                )}
+
                 <dl className="mt-8 grid gap-3 sm:max-w-lg sm:grid-cols-2">
                   <div className="rounded-xl bg-surface p-4">
                     <dt className="text-xs font-semibold uppercase tracking-wide text-muted">Presentación</dt>
@@ -198,9 +195,10 @@ export default function ProductDetailPage() {
                 <button
                   type="button"
                   onClick={addToCart}
-                  className="mt-6 min-h-12 rounded-[10px] bg-brand px-5 text-sm font-semibold text-white transition-colors hover:bg-brand-dark"
+                  disabled={soldOut}
+                  className="mt-6 min-h-12 rounded-[10px] bg-brand px-5 text-sm font-semibold text-white transition-colors hover:bg-brand-dark disabled:cursor-not-allowed disabled:bg-wa-off"
                 >
-                  Agregar al pedido
+                  {soldOut ? 'Sin stock' : 'Agregar al pedido'}
                 </button>
                 <Link
                   to="/carrito"

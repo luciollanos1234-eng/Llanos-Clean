@@ -12,6 +12,7 @@ import { CategoriesTab } from './CategoriesTab';
 import { SettingsTab } from './SettingsTab';
 import { StockTab } from './StockTab';
 import { SummaryTab } from './SummaryTab';
+import { TipsTab } from './TipsTab';
 import { ThemeToggle } from '@/components/ThemeToggle';
 
 const TABS = [
@@ -19,6 +20,7 @@ const TABS = [
   { id: 'orders', label: 'Pedidos' },
   { id: 'products', label: 'Productos y precios' },
   { id: 'categories', label: 'Categorías' },
+  { id: 'tips', label: 'Tips de uso' },
   { id: 'stock', label: 'Stock' },
   { id: 'movements', label: 'Movimientos' },
   { id: 'settings', label: 'Configuración' },
@@ -219,6 +221,15 @@ export function AdminDashboard() {
               onAdd={admin.addCategory}
               onEdit={admin.editCategory}
               onDelete={admin.deleteCategory}
+            />
+          )}
+          {tab === 'tips' && (
+            <TipsTab
+              tips={data.tips}
+              products={data.products}
+              onAdd={admin.addTip}
+              onEdit={admin.editTip}
+              onDelete={admin.deleteTip}
             />
           )}
           {tab === 'stock' && (

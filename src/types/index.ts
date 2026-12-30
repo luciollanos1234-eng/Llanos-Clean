@@ -26,14 +26,37 @@ export interface Product {
   description: string;
   /** Foto opcional: ruta propia (/productos/x.jpg) o URL https. */
   image?: string;
+  /** Video opcional: archivo subido desde el panel o URL https. */
+  video?: string;
 }
 
 export type ProductDraft = Omit<Product, 'id'>;
 export type CategoryDraft = Omit<Category, 'id'>;
 
+export interface Tip {
+  id: string;
+  topic: string;
+  color: CategoryColor;
+  title: string;
+  summary: string;
+  steps: string[];
+  /** Archivo subido desde el panel, link de YouTube u otra URL https. */
+  videoUrl?: string;
+  poster?: string;
+  /** Producto recomendado, elegido en el panel. */
+  productId?: string;
+  /** Palabra clave de los tips originales, cuando no se eligió un producto. */
+  relatedProduct?: string;
+  featured?: boolean;
+  active: boolean;
+}
+
+export type TipDraft = Omit<Tip, 'id'>;
+
 export interface ProductCatalog {
   categories: Category[];
   products: Product[];
+  tips: Tip[];
 }
 
 export interface StoreProfile {
@@ -53,6 +76,8 @@ export interface StoreProfile {
 export interface ShippingSettings {
   chargeFromKm: number;
   pricePerKm: number;
+  /** Compra desde la que el envío es gratis (0 = desactivado). */
+  freeFromAmount: number;
 }
 
 export type SortKey = 'featured' | 'price-asc' | 'price-desc' | 'name';

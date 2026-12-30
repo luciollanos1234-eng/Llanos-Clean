@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { CategoryDraft, ProductDraft } from '@/types';
+import type { CategoryDraft, ProductDraft, TipDraft } from '@/types';
 import { adminApi, ApiError, type SettingsPatch } from '../lib/api';
 import type { AdminSnapshot, NewMovement, OrderStatus } from '../types';
 
@@ -114,6 +114,9 @@ export function useAdminData() {
     (id: string, product: ProductDraft) => run(() => adminApi.editProduct(id, product)),
     [run],
   );
+  const addTip = useCallback((tip: TipDraft) => run(() => adminApi.addTip(tip)), [run]);
+  const editTip = useCallback((id: string, tip: TipDraft) => run(() => adminApi.editTip(id, tip)), [run]);
+  const deleteTip = useCallback((id: string) => run(() => adminApi.deleteTip(id)), [run]);
   const deleteMovement = useCallback((id: string) => run(() => adminApi.deleteMovement(id)), [run]);
   const updateSettings = useCallback((patch: SettingsPatch) => run(() => adminApi.updateSettings(patch)), [run]);
   const restoreBackup = useCallback((backup: unknown) => run(() => adminApi.restoreBackup(backup)), [run]);
@@ -134,6 +137,9 @@ export function useAdminData() {
     deleteCategory,
     addProduct,
     editProduct,
+    addTip,
+    editTip,
+    deleteTip,
     addMovement,
     updateMovement,
     deleteMovement,

@@ -241,6 +241,31 @@ test('completing an order sells stock without counting shipping, and cancelling 
   assert.ok(!api.saved().movements.some((movement) => movement.type === 'sale'));
 });
 
+test('applies the free shipping amount saved by the admin', async (t) => {
+  const api = await startApi(t);
+  const cookie = await api.login();
+  const save = (freeFromAmount: unknown) => api.send('PATCH', '/api/admin/settings', { shipping: { freeFromAmount } }, cookie);
+  assert.equal((await save(-1)).status, 400);
+  assert.equal((await save(5001)).status, 200);
+  await api.send('POST', '/api/orders', orderBody('Junín 300'));
+  assert.equal((await save(5000)).status, 200);
+  await api.send('POST', '/api/orders', orderBody('Junín 300'));
+  assert.deepEqual(api.saved().orders.map((order) => order.delivery?.fee), [4200, 0]);
+  assert.equal(api.saved().settings.shipping.pricePerKm, 1000);
+});
+
+test('publishes as out of stock only products whose loaded stock ran out', async (t) => {
+  const api = await startApi(t);
+  const cookie = await api.login();
+  const outOfStock = async () => ((await (await api.send('GET', '/api/store-settings')).json()) as { outOfStock: string[] }).outOfStock;
+  const move = (body: object) => api.send('POST', '/api/admin/movements', { date: '2026-12-19', note: '', productId: 'p1', quantity: 5, ...body }, cookie);
+  assert.deepEqual(await outOfStock(), []);
+  await move({ type: 'purchase', unitCost: 1000 });
+  assert.deepEqual(await outOfStock(), []);
+  await move({ type: 'sale', unitPrice: 2500 });
+  assert.deepEqual(await outOfStock(), ['p1']);
+});
+
 test('cleans up addresses the way people write them', () => {
   assert.deepEqual(parseAddress('Av. Alem 400 piso 2 depto B', 'Tucumán'), { street: 'avenida Alem', number: '400', city: 'Tucumán' });
   assert.deepEqual(parseAddress('pje. Ramón y Cajal N° 143', ''), { street: 'Ramón y Cajal', number: '143', city: '' });

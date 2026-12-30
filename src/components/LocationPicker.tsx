@@ -37,7 +37,7 @@ export function LocationPicker({ origin, initial, busy, onConfirm, onClose }: Lo
       <p>
         <strong>Tocá el mapa donde está tu casa.</strong> Podés acercar con + y arrastrar el marcador rojo para ajustarlo.
       </p>
-      <Suspense fallback={<p role="status" className="grid h-72 place-items-center text-muted sm:h-80">Cargando mapa…</p>}>
+      <Suspense fallback={<p role="status" className="grid h-80 place-items-center text-muted sm:h-96">Cargando mapa…</p>}>
         <SatelliteMap
           key={locatedAt}
           origin={origin}

@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
+import { TIPS } from '../src/data/tips.js';
 import { isValidImageUrl } from '../src/lib/imageUrl.js';
-import { CATEGORY_COLORS, type Category, type CategoryDraft, type Product, type ProductCatalog, type ProductDraft } from '../src/types/index.js';
+import { CATEGORY_COLORS, type Category, type CategoryDraft, type Product, type ProductCatalog, type ProductDraft, type TipDraft } from '../src/types/index.js';
 import { HttpError } from './errors.js';
+import { parseTips } from './tips.js';
 
 const MAX_PRICE = 10_000_000_000;
 const CATEGORY_COLOR_SET = new Set<string>(CATEGORY_COLORS);
@@ -11,7 +13,7 @@ export { isValidImageUrl } from '../src/lib/imageUrl.js';
 
 export function parseCatalog(raw: unknown): ProductCatalog {
   if (typeof raw !== 'object' || raw === null) throw new Error('El archivo del catálogo tiene un formato inválido.');
-  const data = raw as { categories?: unknown; products?: unknown };
+  const data = raw as { categories?: unknown; products?: unknown; tips?: unknown };
   if (!Array.isArray(data.categories) || !Array.isArray(data.products)) {
     throw new Error('El archivo del catálogo debe contener categorías y productos.');
   }
@@ -65,7 +67,8 @@ export function parseCatalog(raw: unknown): ProductCatalog {
       product.discount < 0 ||
       product.discount > 100 ||
       typeof product.description !== 'string' ||
-      (product.image !== undefined && (typeof product.image !== 'string' || (product.image !== '' && !isValidImageUrl(product.image))))
+      (product.image !== undefined && (typeof product.image !== 'string' || (product.image !== '' && !isValidImageUrl(product.image)))) ||
+      (product.video !== undefined && (typeof product.video !== 'string' || (product.video !== '' && !isValidImageUrl(product.video))))
     ) {
       throw new Error('El archivo del catálogo contiene un producto inválido.');
     }
@@ -75,7 +78,9 @@ export function parseCatalog(raw: unknown): ProductCatalog {
     ids.add(product.id);
     codes.add(product.code.toLowerCase());
   }
-  return { categories, products };
+  // Los catálogos guardados antes de esta función no tienen tips: arrancan con los originales.
+  const tips = data.tips === undefined ? structuredClone(TIPS) : parseTips(data.tips);
+  return { categories, products, tips };
 }
 
 function persist(file: string, catalog: ProductCatalog): Promise<void> {
@@ -95,6 +100,9 @@ export interface CatalogRepository {
   createCategory(draft: CategoryDraft): Promise<ProductCatalog>;
   editCategory(id: string, draft: CategoryDraft): Promise<ProductCatalog>;
   deleteCategory(id: string): Promise<ProductCatalog>;
+  createTip(draft: TipDraft): Promise<ProductCatalog>;
+  editTip(id: string, draft: TipDraft): Promise<ProductCatalog>;
+  deleteTip(id: string): Promise<ProductCatalog>;
 }
 
 function readText(body: Record<string, unknown>, field: string, max: number): string {
@@ -120,6 +128,7 @@ export function parseProductDraft(
   const active = body.active;
   const description = body.description;
   const image = typeof body.image === 'string' ? body.image.trim() : '';
+  const video = typeof body.video === 'string' ? body.video.trim() : '';
   if (typeof category !== 'string' || !categories.some((item) => item.id === category)) {
     throw new HttpError(400, 'Categoría inválida.');
   }
@@ -136,6 +145,9 @@ export function parseProductDraft(
   if (image && !isValidImageUrl(image)) {
     throw new HttpError(400, 'La foto debe ser una ruta que empiece con / o una URL https.');
   }
+  if (video && !isValidImageUrl(video)) {
+    throw new HttpError(400, 'El video debe ser una ruta que empiece con / o una URL https.');
+  }
 
   const draft: ProductDraft = {
     category,
@@ -148,6 +160,7 @@ export function parseProductDraft(
     discount,
     description: description.trim(),
     ...(image ? { image } : {}),
+    ...(video ? { video } : {}),
   };
   if (current.some((product) => product.id !== excludeId && product.code.toLowerCase() === draft.code.toLowerCase())) {
     throw new HttpError(409, 'Ya existe un producto con ese código.');
@@ -253,11 +266,41 @@ export class CatalogStore implements CatalogRepository {
     });
   }
 
+  createTip(draft: TipDraft): Promise<ProductCatalog> {
+    return this.update((catalog) => {
+      if (catalog.tips.length >= 200) throw new HttpError(409, 'Llegaste al máximo de 200 tips.');
+      this.releaseFeatured(catalog, draft);
+      catalog.tips.push({ ...draft, id: randomUUID() });
+    });
+  }
+
+  editTip(id: string, draft: TipDraft): Promise<ProductCatalog> {
+    return this.update((catalog) => {
+      const index = catalog.tips.findIndex((tip) => tip.id === id);
+      if (index < 0) throw new HttpError(404, 'Tip no encontrado.');
+      this.releaseFeatured(catalog, draft);
+      catalog.tips[index] = { ...draft, id };
+    });
+  }
+
+  deleteTip(id: string): Promise<ProductCatalog> {
+    return this.update((catalog) => {
+      if (!catalog.tips.some((tip) => tip.id === id)) throw new HttpError(404, 'Tip no encontrado.');
+      catalog.tips = catalog.tips.filter((tip) => tip.id !== id);
+    });
+  }
+
+  /** Hay un solo tip destacado. */
+  private releaseFeatured(catalog: ProductCatalog, draft: TipDraft): void {
+    if (draft.featured) for (const tip of catalog.tips) delete tip.featured;
+  }
+
   replace(catalog: ProductCatalog): Promise<ProductCatalog> {
     const validated = parseCatalog(catalog);
     return this.update((current) => {
       current.categories = validated.categories;
       current.products = validated.products;
+      current.tips = validated.tips;
     });
   }
 

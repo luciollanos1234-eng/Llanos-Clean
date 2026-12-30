@@ -7,3 +7,4 @@ dist
 server/data/*.json
 !server/data/products.json
 server/data/*.tmp
+server/data/uploads/

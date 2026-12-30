@@ -1,22 +1,11 @@
-import type { CategoryColor } from '@/types';
+import type { Tip } from '@/types';
 
-export interface Tip {
-  id: string;
-  topic: string;
-  color: CategoryColor;
-  title: string;
-  summary: string;
-  steps: string[];
-  videoUrl?: string;
-  poster?: string;
-  relatedProduct?: string;
-  featured?: boolean;
-}
-
+/** Tips iniciales: se usan hasta que se guarda el catálogo por primera vez. Después se editan en el panel. */
 export const TIPS: Tip[] = [
   {
     id: 'vidrios-sin-marcas',
     topic: 'Vidrios',
+    active: true,
     color: 'blue',
     title: '3 pasos para vidrios sin marcas',
     summary: 'Cómo dejar ventanas y espejos brillantes sin vetas.',
@@ -31,6 +20,7 @@ export const TIPS: Tip[] = [
   {
     id: 'pisos-sin-residuos',
     topic: 'Pisos',
+    active: true,
     color: 'teal',
     title: 'Pisos limpios sin residuos',
     summary: 'La cantidad justa de producto y cómo pasar el trapo.',
@@ -44,6 +34,7 @@ export const TIPS: Tip[] = [
   {
     id: 'grasa-de-cocina',
     topic: 'Cocina',
+    active: true,
     color: 'amber',
     title: 'Cómo sacar la grasa de la cocina',
     summary: 'Hornallas, azulejos y mesadas sin esfuerzo.',
@@ -57,6 +48,7 @@ export const TIPS: Tip[] = [
   {
     id: 'inodoro-limpio',
     topic: 'Baño',
+    active: true,
     color: 'purple',
     title: 'Inodoro limpio en pocos pasos',
     summary: 'Cómo aplicar el gel para que llegue bajo el borde.',
@@ -70,6 +62,7 @@ export const TIPS: Tip[] = [
   {
     id: 'lavar-vajilla',
     topic: 'Cocina',
+    active: true,
     color: 'amber',
     title: 'Lavar la vajilla sin gastar de más',
     summary: 'Cuánto detergente usar y en qué orden lavar.',
@@ -83,6 +76,7 @@ export const TIPS: Tip[] = [
   {
     id: 'esponja-doble-faz',
     topic: 'Cocina',
+    active: true,
     color: 'amber',
     title: 'Cada lado de la esponja, su uso',
     summary: 'Para qué sirve la cara suave y la de fibra.',

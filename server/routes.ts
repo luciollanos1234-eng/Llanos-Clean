@@ -8,12 +8,14 @@ import { parseCategoryDraft, parseProductDraft } from './catalog.js';
 import type { CatalogRepository } from './catalog';
 import type { DataStore } from './db';
 import { HttpError } from './errors.js';
-import { changeOrderStatus, createOrder, ORDER_STATUSES, parseOrderInput } from './orders.js';
+import { changeOrderStatus, createOrder, ORDER_STATUSES, parseOrderInput, productsTotal } from './orders.js';
+import { newMediaName, type MediaStorage } from './media.js';
 import { notifyNewOrder } from './notify.js';
 import { shippingFee, type DeliveryInfo } from '../src/lib/shipping.js';
 import { configuredOrigin, pointKey, quoteKey, quotePoint, quoteShipping, readPoint, type QuoteResult } from './shipping.js';
 import { parseShippingSettings, parseStoreProfile } from './settings.js';
 import { parseAdminBackup } from './backup.js';
+import { parseTipDraft } from './tips.js';
 
 /** Permite handlers async: cualquier error pasa al manejador de errores de Express. */
 const wrap =
@@ -42,7 +44,7 @@ function quotedDelivery(quote: QuoteResult): QuotedDelivery | null {
 /** Catálogo y datos de la tienda: la red de Vercel los guarda 30 s para no leer el almacenamiento en cada visita. */
 const PUBLIC_CACHE = 'public, max-age=0, s-maxage=30';
 
-export function createRouter(store: DataStore, catalog: CatalogRepository, auth: Auth): Router {
+export function createRouter(store: DataStore, catalog: CatalogRepository, auth: Auth, media: MediaStorage): Router {
   const router = Router();
   const orderLimiter = createLimiter(15, 60 * 60_000);
   const quoteLimiter = createLimiter(30, 60 * 60_000);
@@ -59,12 +61,22 @@ export function createRouter(store: DataStore, catalog: CatalogRepository, auth:
   router.get('/products', (_req, res) => {
     res.setHeader('Cache-Control', PUBLIC_CACHE);
     const data = catalog.get();
-    res.json({ categories: data.categories, products: data.products.filter((product) => product.active) });
+    res.json({
+      categories: data.categories,
+      products: data.products.filter((product) => product.active),
+      tips: data.tips.filter((tip) => tip.active),
+    });
   });
+  // En Vercel la atiende api/media/[name].ts, sin leer catálogo ni pedidos.
+  router.get('/media/:name', wrap((req, res) => media.serve(res, req.params.name)));
   router.get('/store-settings', (_req, res) => {
     res.setHeader('Cache-Control', PUBLIC_CACHE);
-    const settings = store.get().settings;
-    res.json({ store: settings.store, shipping: settings.shipping, origin: configuredOrigin() });
+    const data = store.get();
+    // Solo se agotan los productos con stock cargado alguna vez: sin movimientos no se controla el stock.
+    const outOfStock = [...computeAccounting(data).positions]
+      .filter(([, position]) => position.stock <= 0)
+      .map(([productId]) => productId);
+    res.json({ store: data.settings.store, shipping: data.settings.shipping, origin: configuredOrigin(), outOfStock });
   });
 
   router.post(
@@ -109,9 +121,10 @@ export function createRouter(store: DataStore, catalog: CatalogRepository, auth:
           signed && signed.k === key
             ? (signed.d as QuotedDelivery)
             : quotedDelivery(await (point ? quotePoint(point) : quoteShipping(customer.address, customer.city)));
+        const fee = shippingFee(quoted?.km ?? null, shippingSettings, productsTotal(input.items, catalog.get().products));
         input.delivery = quoted
-          ? { method: 'shipping', ...quoted, fee: shippingFee(quoted.km, shippingSettings) }
-          : { method: 'shipping', km: null, fee: null, ...(point ? { point, pinned: true } : {}) };
+          ? { method: 'shipping', ...quoted, fee }
+          : { method: 'shipping', km: null, fee, ...(point ? { point, pinned: true } : {}) };
       } else {
         input.delivery = { method: 'pickup', km: null, fee: 0 };
       }
@@ -151,11 +164,30 @@ export function createRouter(store: DataStore, catalog: CatalogRepository, auth:
     res.json(store.get());
   });
 
+  // ---- Fotos y videos: primero se pide un nombre y después se sube el archivo ----
+  admin.post(
+    '/media',
+    wrap((req, res) => {
+      const { type, size } = (req.body ?? {}) as Record<string, unknown>;
+      res.status(201).json({ name: newMediaName(type, size), mode: media.mode });
+    }),
+  );
+  admin.post('/media-sign', wrap(async (req, res) => void res.json(await media.sign(req))));
+  admin.put(
+    '/media-file',
+    wrap(async (req, res) => {
+      await media.save(req, req.query.name);
+      res.status(201).json({ ok: true });
+    }),
+  );
+
   admin.post(
     '/backup/restore',
     wrap(async (req, res) => {
       const backup = parseAdminBackup(req.body);
       const previousCatalog = catalog.get();
+      // Los respaldos viejos no incluyen tips: se conservan los actuales.
+      if ((req.body as { tips?: unknown }).tips === undefined) backup.catalog.tips = previousCatalog.tips;
       await catalog.replace(backup.catalog);
       try {
         await store.update((data) => Object.assign(data, backup.data));
@@ -217,6 +249,30 @@ export function createRouter(store: DataStore, catalog: CatalogRepository, auth:
       const current = catalog.get();
       const draft = parseProductDraft(req.body, current.products, current.categories, id);
       await catalog.editProduct(id, draft);
+      res.json(adminData());
+    }),
+  );
+
+  admin.post(
+    '/tips',
+    wrap(async (req, res) => {
+      await catalog.createTip(parseTipDraft(req.body));
+      res.status(201).json(adminData());
+    }),
+  );
+
+  admin.put(
+    '/tips/:id',
+    wrap(async (req, res) => {
+      await catalog.editTip(String(req.params.id), parseTipDraft(req.body));
+      res.json(adminData());
+    }),
+  );
+
+  admin.delete(
+    '/tips/:id',
+    wrap(async (req, res) => {
+      await catalog.deleteTip(String(req.params.id));
       res.json(adminData());
     }),
   );
