@@ -54,6 +54,11 @@ const FILTERS: { id: Filter; label: string }[] = [
   { id: 'all', label: 'Todos' },
 ];
 
+const pillClass = (selected: boolean): string =>
+  `min-h-11 rounded-full border px-4 text-sm font-semibold ${
+    selected ? 'border-brand bg-brand text-white' : 'border-field bg-white text-ink hover:bg-brand-soft dark:bg-slate-900'
+  }`;
+
 interface OrderCardProps {
   order: Order;
   productById: Map<string, Product>;
@@ -67,22 +72,19 @@ function OrderCard({ order, productById, onSetStatus, onSetDetails }: OrderCardP
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const change = async (status: OrderStatus, confirmText?: string) => {
-    if (confirmText && !window.confirm(confirmText)) return;
+  const save = async (request: Promise<string | null>) => {
     setBusy(true);
     setError(null);
-    const failure = await onSetStatus(order.id, status, status === 'completed' ? date : undefined);
+    setError(await request);
     setBusy(false);
-    if (failure) setError(failure);
   };
 
-  const updateDetails = async (patch: OrderDetailsPatch) => {
-    setBusy(true);
-    setError(null);
-    const failure = await onSetDetails(order.id, patch);
-    setBusy(false);
-    if (failure) setError(failure);
+  const change = async (status: OrderStatus, confirmText?: string) => {
+    if (confirmText && !window.confirm(confirmText)) return;
+    await save(onSetStatus(order.id, status, status === 'completed' ? date : undefined));
   };
+
+  const updateDetails = (patch: OrderDetailsPatch) => save(onSetDetails(order.id, patch));
 
   const { phone } = order.customer;
   const greeting = `¡Hola, ${order.customer.name.split(' ')[0]}! Te escribimos de ${store.name} por tu pedido N° ${order.number}.`;
@@ -193,9 +195,7 @@ function OrderCard({ order, productById, onSetStatus, onSetDetails }: OrderCardP
                   disabled={busy}
                   aria-pressed={order.stage === stage}
                   onClick={() => void updateDetails({ stage: stage ?? null })}
-                  className={`min-h-11 rounded-full border px-4 text-sm font-semibold ${
-                    order.stage === stage ? 'border-brand bg-brand text-white' : 'border-field bg-white text-ink hover:bg-brand-soft dark:bg-slate-900'
-                  }`}
+                  className={pillClass(order.stage === stage)}
                 >
                   {stageLabel(stage, order)}
                 </button>
@@ -323,9 +323,7 @@ export function OrdersTab({ orders, products, onSetStatus, onSetDetails }: Order
               setFilter(id);
               setQuery('');
             }}
-            className={`min-h-11 rounded-full border px-4 text-sm font-semibold ${
-              !term && filter === id ? 'border-brand bg-brand text-white' : 'border-field bg-white text-ink hover:bg-brand-soft dark:bg-slate-900'
-            }`}
+            className={pillClass(!term && filter === id)}
           >
             {label} ({count(id)})
           </button>

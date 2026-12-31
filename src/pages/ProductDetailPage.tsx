@@ -15,7 +15,7 @@ import { showAddedToCart } from '@/lib/cartToast';
 import { useStoreSettings } from '@/hooks/StoreSettingsProvider';
 
 export default function ProductDetailPage() {
-  const { store, isSoldOut, shownStock } = useStoreSettings();
+  const { store, isSoldOut, stockOf } = useStoreSettings();
   const { productId } = useParams();
   const productsData = useProducts();
   const cart = useCart(productsData.products);
@@ -25,7 +25,7 @@ export default function ProductDetailPage() {
     : undefined;
 
   const soldOut = product !== undefined && isSoldOut(product.id);
-  const left = product && shownStock(product.id);
+  const left = product && stockOf(product.id);
 
   const addToCart = () => {
     if (!product || soldOut) return;

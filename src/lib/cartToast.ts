@@ -1,7 +1,9 @@
 import Swal from 'sweetalert2';
 
-/** Aviso breve arriba de la pantalla: no bloquea la página ni mueve el contenido, a diferencia de una ventana. */
-/** `added` es false cuando el carrito ya tiene todo el stock que queda. */
+/**
+ * Aviso breve arriba de la pantalla: no bloquea la página ni mueve el contenido, a diferencia de una ventana.
+ * `added` es false cuando el carrito ya tiene todo el stock que queda.
+ */
 export function showAddedToCart(productName: string, added = true): void {
   void Swal.fire({
     toast: true,

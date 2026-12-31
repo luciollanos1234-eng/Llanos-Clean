@@ -25,18 +25,14 @@ const fieldClass =
   'rounded-[10px] border border-field bg-white px-3.5 text-[15px] text-ink dark:bg-slate-900';
 
 export function CheckoutForm({ lines, totalUnits, total, onOrderSent }: CheckoutFormProps) {
-  const { store: mainStore, shipping: shippingSettings, origin: mainOrigin, isSoldOut, stockLeft, refresh } = useStoreSettings();
+  const { store: mainStore, shipping: shippingSettings, origin: mainOrigin, isSoldOut, stockOf, refresh } = useStoreSettings();
   const [saved, setSaved] = useState(loadCustomer);
-  const [customer, setCustomer] = useState<CustomerData>(() =>
-    saved
-      ? {
-          ...EMPTY_CUSTOMER,
-          address: saved.address,
-          city: saved.city,
-          ...(isProvince(saved.province) ? { province: saved.province } : {}),
-        }
-      : EMPTY_CUSTOMER,
-  );
+  const [customer, setCustomer] = useState<CustomerData>({
+    ...EMPTY_CUSTOMER,
+    address: saved?.address ?? '',
+    city: saved?.city ?? '',
+    province: isProvince(saved?.province) ? saved?.province : undefined,
+  });
   const [firstName, setFirstName] = useState(saved?.firstName ?? '');
   const [lastName, setLastName] = useState(saved?.lastName ?? '');
   const [phone, setPhone] = useState(saved?.phone ?? '');
@@ -56,13 +52,18 @@ export function CheckoutForm({ lines, totalUnits, total, onOrderSent }: Checkout
   /** Número del último cálculo pedido: descarta respuestas viejas si la dirección cambió. */
   const quoteRequest = useRef(0);
 
+  /** Olvida el envío calculado y descarta el que esté en curso. */
+  const resetQuote = () => {
+    quoteRequest.current += 1;
+    setQuote(null);
+    setQuoting(false);
+  };
+
   const update = (field: keyof CustomerData) => (value: string) => {
     setCustomer((prev) => ({ ...prev, [field]: value }));
     // Si el cliente marcó el punto en el mapa, retocar el texto no cambia la distancia. La provincia sí: cambia el local.
     if (field === 'province' || ((field === 'address' || field === 'city') && !quote?.pinned)) {
-      quoteRequest.current += 1;
-      setQuote(null);
-      setQuoting(false);
+      resetQuote();
     }
   };
 
@@ -135,7 +136,7 @@ export function CheckoutForm({ lines, totalUnits, total, onOrderSent }: Checkout
   const missing: string[] = [];
   if (lines.length === 0) missing.push('agregá al menos un producto');
   if (lines.some((line) => isSoldOut(line.product.id))) missing.push('quitá los productos sin stock');
-  else if (lines.some((line) => line.quantity > (stockLeft.get(line.product.id) ?? Infinity))) {
+  else if (lines.some((line) => line.quantity > (stockOf(line.product.id) ?? Infinity))) {
     missing.push('bajá las cantidades que superan el stock');
   }
   if (!firstName.trim()) missing.push('tu nombre');
@@ -284,9 +285,7 @@ export function CheckoutForm({ lines, totalUnits, total, onOrderSent }: Checkout
               setLastName('');
               setPhone('');
               setCustomer((prev) => ({ ...EMPTY_CUSTOMER, notes: prev.notes }));
-              quoteRequest.current += 1;
-              setQuote(null);
-              setQuoting(false);
+              resetQuote();
             }}
             className="min-h-11 font-semibold underline"
           >
