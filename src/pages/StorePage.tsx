@@ -6,6 +6,7 @@ import { Header } from '@/components/Header';
 import { Hero } from '@/components/Hero';
 import { InfoSection } from '@/components/InfoSection';
 import { ProductGrid } from '@/components/ProductGrid';
+import { RepeatOrder } from '@/components/RepeatOrder';
 import { ScrollToTopButton } from '@/components/ScrollToTopButton';
 import { TopBar } from '@/components/TopBar';
 import { useCart } from '@/hooks/useCart';
@@ -57,6 +58,7 @@ export default function StorePage() {
           <p className="py-12 text-center text-sm text-muted">No hay productos publicados en este momento.</p>
         ) : (
           <>
+            <RepeatOrder products={products} onRepeat={cart.repeat} linkToCart />
             <CategoryChips
               selected={catalog.category}
               categories={categories}

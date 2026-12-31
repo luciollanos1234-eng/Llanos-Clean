@@ -3,8 +3,9 @@ import { formatMoney } from '@/lib/format';
 import { getCurrentLocation, PRECISE_METERS } from '@/lib/geolocation';
 import { fetchShippingQuote, submitOrder, type ShippingQuote } from '@/lib/ordersApi';
 import { feeText, shippingFee, type DeliveryInfo, type DeliveryMethod, type GeoPoint } from '@/lib/shipping';
-import { buildOrderMessage, buildWhatsAppUrl } from '@/lib/whatsapp';
-import { contactFor, PROVINCES } from '@/lib/provinces';
+import { forgetCustomer, loadCustomer, saveCustomer, saveLastOrder } from '@/lib/customerStorage';
+import { buildOrderMessage, buildWhatsAppUrl, isValidPhone } from '@/lib/whatsapp';
+import { contactFor, isProvince, PROVINCES } from '@/lib/provinces';
 import type { CartLine, CustomerData } from '@/types';
 import { LocationPicker } from './LocationPicker';
 import { RouteSheetView } from './RouteSheetView';
@@ -24,10 +25,23 @@ const fieldClass =
   'rounded-[10px] border border-field bg-white px-3.5 text-[15px] text-ink dark:bg-slate-900';
 
 export function CheckoutForm({ lines, totalUnits, total, onOrderSent }: CheckoutFormProps) {
-  const { store: mainStore, shipping: shippingSettings, origin: mainOrigin, outOfStock } = useStoreSettings();
-  const [customer, setCustomer] = useState<CustomerData>(EMPTY_CUSTOMER);
-  const [firstName, setFirstName] = useState('');
-  const [lastName, setLastName] = useState('');
+  const { store: mainStore, shipping: shippingSettings, origin: mainOrigin, isSoldOut, stockLeft, refresh } = useStoreSettings();
+  const [saved, setSaved] = useState(loadCustomer);
+  const [customer, setCustomer] = useState<CustomerData>(() =>
+    saved
+      ? {
+          ...EMPTY_CUSTOMER,
+          address: saved.address,
+          city: saved.city,
+          ...(isProvince(saved.province) ? { province: saved.province } : {}),
+        }
+      : EMPTY_CUSTOMER,
+  );
+  const [firstName, setFirstName] = useState(saved?.firstName ?? '');
+  const [lastName, setLastName] = useState(saved?.lastName ?? '');
+  const [phone, setPhone] = useState(saved?.phone ?? '');
+  /** El servidor rechazó el pedido: el mensaje se muestra como error. */
+  const [rejected, setRejected] = useState(false);
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -120,9 +134,14 @@ export function CheckoutForm({ lines, totalUnits, total, onOrderSent }: Checkout
 
   const missing: string[] = [];
   if (lines.length === 0) missing.push('agregá al menos un producto');
-  if (lines.some((line) => outOfStock.has(line.product.id))) missing.push('quitá los productos sin stock');
+  if (lines.some((line) => isSoldOut(line.product.id))) missing.push('quitá los productos sin stock');
+  else if (lines.some((line) => line.quantity > (stockLeft.get(line.product.id) ?? Infinity))) {
+    missing.push('bajá las cantidades que superan el stock');
+  }
   if (!firstName.trim()) missing.push('tu nombre');
   if (!lastName.trim()) missing.push('tu apellido');
+  if (!phone.trim()) missing.push('tu celular');
+  else if (!isValidPhone(phone)) missing.push('un celular válido (característica y número, sin 0 ni 15)');
   if (asksProvince && !province) missing.push('tu provincia');
   if (shipping && !customer.address.trim()) missing.push('la dirección de envío');
   const ready = missing.length === 0;
@@ -135,6 +154,7 @@ export function CheckoutForm({ lines, totalUnits, total, onOrderSent }: Checkout
 
     setBusy(true);
     setNotice(null);
+    setRejected(false);
 
     // La ventana se abre ya, dentro del clic, para que el navegador no la bloquee al volver del servidor.
     const popup = window.open('', '_blank');
@@ -144,6 +164,7 @@ export function CheckoutForm({ lines, totalUnits, total, onOrderSent }: Checkout
       ...customer,
       province,
       name: `${firstName.trim()} ${lastName.trim()}`.trim(),
+      phone: phone.trim(),
     };
     const submitted = await submitOrder(
       checkoutCustomer,
@@ -153,6 +174,25 @@ export function CheckoutForm({ lines, totalUnits, total, onOrderSent }: Checkout
         ? { token: quote.token, point: quote.pinned ? quote.point : undefined }
         : undefined,
     );
+    if (submitted.rejected) {
+      popup?.close();
+      setBusy(false);
+      setRejected(true);
+      setNotice(submitted.rejected);
+      // Trae el stock actualizado para que el carrito marque qué hay que corregir.
+      void refresh();
+      return;
+    }
+    // Se guarda antes de abrir WhatsApp: en el celular puede reemplazar esta página.
+    saveCustomer({
+      firstName: firstName.trim(),
+      lastName: lastName.trim(),
+      phone: phone.trim(),
+      address: customer.address.trim(),
+      city: customer.city.trim(),
+      province: province ?? '',
+    });
+    saveLastOrder(lines.map((line) => ({ productId: line.product.id, quantity: line.quantity })));
     const orderNumber = submitted.number;
     // Se usa lo que confirmó el servidor (km y precio recalculados allá).
     const finalDelivery = submitted.delivery ?? delivery;
@@ -181,7 +221,7 @@ export function CheckoutForm({ lines, totalUnits, total, onOrderSent }: Checkout
   };
 
   let hint: string;
-  if (notice) {
+  if (notice && !(rejected && !ready)) {
     hint = notice;
   } else if (!ready) {
     hint = `${tried ? 'Falta completar' : 'Para enviar el pedido'}: ${missing.join(', ')}.`;
@@ -232,6 +272,29 @@ export function CheckoutForm({ lines, totalUnits, total, onOrderSent }: Checkout
         </p>
       )}
 
+      {saved && (
+        <p className="text-[13px] text-muted">
+          Completamos tus datos de la última compra.{' '}
+          <button
+            type="button"
+            onClick={() => {
+              forgetCustomer();
+              setSaved(null);
+              setFirstName('');
+              setLastName('');
+              setPhone('');
+              setCustomer((prev) => ({ ...EMPTY_CUSTOMER, notes: prev.notes }));
+              quoteRequest.current += 1;
+              setQuote(null);
+              setQuoting(false);
+            }}
+            className="min-h-11 font-semibold underline"
+          >
+            Borrarlos de este dispositivo
+          </button>
+        </p>
+      )}
+
       <label htmlFor="customer-first-name" className="text-sm font-semibold">
         Nombre
       </label>
@@ -253,6 +316,21 @@ export function CheckoutForm({ lines, totalUnits, total, onOrderSent }: Checkout
         autoComplete="family-name"
         value={lastName}
         onChange={(event) => setLastName(event.target.value)}
+        className={`h-12 ${fieldClass}`}
+      />
+
+      <label htmlFor="customer-phone" className="text-sm font-semibold">
+        Celular (con característica, sin 0 ni 15)
+      </label>
+      <input
+        id="customer-phone"
+        type="tel"
+        inputMode="tel"
+        autoComplete="tel"
+        maxLength={30}
+        placeholder="381 555 1234"
+        value={phone}
+        onChange={(event) => setPhone(event.target.value)}
         className={`h-12 ${fieldClass}`}
       />
 
@@ -429,7 +507,7 @@ export function CheckoutForm({ lines, totalUnits, total, onOrderSent }: Checkout
 
       <p
         role="status"
-        className={`text-[13px] leading-normal ${!ready && tried && !notice ? 'text-danger' : 'text-muted'}`}
+        className={`text-[13px] leading-normal ${rejected || (!ready && tried && !notice) ? 'text-danger' : 'text-muted'}`}
       >
         {hint}
       </p>

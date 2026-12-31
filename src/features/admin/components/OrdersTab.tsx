@@ -3,7 +3,11 @@ import { buildRouteUrl, feeText, toSatelliteUrl } from '@/lib/shipping';
 import { deliveryPlace, fullAddress } from '@/lib/provinces';
 import { formatMoney, todayISO } from '@/lib/format';
 import type { Product } from '@/types';
-import type { Order, OrderStatus } from '../types';
+import { useStoreSettings } from '@/hooks/StoreSettingsProvider';
+import { searchText } from '@/lib/text';
+import { buildWhatsAppUrl, normalizeWhatsAppNumber } from '@/lib/whatsapp';
+import type { OrderDetailsPatch } from '../lib/api';
+import type { Order, OrderStage, OrderStatus } from '../types';
 import { cardClass, dangerButton, inputClass, primaryButton, secondaryButton } from '../ui';
 import { OrderRoute } from './OrderRoute';
 
@@ -11,14 +15,29 @@ interface OrdersTabProps {
   orders: Order[];
   products: Product[];
   onSetStatus: (id: string, status: OrderStatus, date?: string) => Promise<string | null>;
+  onSetDetails: (id: string, patch: OrderDetailsPatch) => Promise<string | null>;
 }
 
-type Filter = OrderStatus | 'all';
+type Filter = OrderStatus | 'unpaid' | 'all';
 
 const STATUS_LABEL: Record<OrderStatus, string> = {
   pending: 'Pendiente',
   completed: 'Concretado',
   cancelled: 'Cancelado',
+};
+
+/** Avance de un pedido pendiente; el último paso cambia si se retira en el local. */
+const stageLabel = (stage: OrderStage | undefined, order: Order): string => {
+  if (!stage) return 'Recibido';
+  if (stage === 'preparing') return 'En preparación';
+  return order.delivery?.method === 'pickup' ? 'Listo para retirar' : 'Enviado';
+};
+const STAGES: (OrderStage | undefined)[] = [undefined, 'preparing', 'shipped'];
+
+const matchesFilter = (order: Order, filter: Filter): boolean => {
+  if (filter === 'all') return true;
+  if (filter === 'unpaid') return order.status === 'completed' && order.paid === false;
+  return order.status === filter;
 };
 
 const STATUS_CLASS: Record<OrderStatus, string> = {
@@ -30,6 +49,7 @@ const STATUS_CLASS: Record<OrderStatus, string> = {
 const FILTERS: { id: Filter; label: string }[] = [
   { id: 'pending', label: 'Pendientes' },
   { id: 'completed', label: 'Concretados' },
+  { id: 'unpaid', label: 'Concretados sin cobrar' },
   { id: 'cancelled', label: 'Cancelados' },
   { id: 'all', label: 'Todos' },
 ];
@@ -38,9 +58,11 @@ interface OrderCardProps {
   order: Order;
   productById: Map<string, Product>;
   onSetStatus: OrdersTabProps['onSetStatus'];
+  onSetDetails: OrdersTabProps['onSetDetails'];
 }
 
-function OrderCard({ order, productById, onSetStatus }: OrderCardProps) {
+function OrderCard({ order, productById, onSetStatus, onSetDetails }: OrderCardProps) {
+  const { store } = useStoreSettings();
   const [date, setDate] = useState(todayISO());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -53,6 +75,19 @@ function OrderCard({ order, productById, onSetStatus }: OrderCardProps) {
     setBusy(false);
     if (failure) setError(failure);
   };
+
+  const updateDetails = async (patch: OrderDetailsPatch) => {
+    setBusy(true);
+    setError(null);
+    const failure = await onSetDetails(order.id, patch);
+    setBusy(false);
+    if (failure) setError(failure);
+  };
+
+  const { phone } = order.customer;
+  const greeting = `¡Hola, ${order.customer.name.split(' ')[0]}! Te escribimos de ${store.name} por tu pedido N° ${order.number}.`;
+  // En los pedidos viejos no se sabe si se cobraron: no se los marca como impagos.
+  const showPayment = order.status !== 'cancelled' && (order.status === 'pending' || order.paid !== undefined);
 
   return (
     <article className={`${cardClass} flex flex-col gap-4`}>
@@ -94,11 +129,28 @@ function OrderCard({ order, productById, onSetStatus }: OrderCardProps) {
               Ver ruta en Google Maps
             </a>
           )}
+          {phone && (
+            <a
+              href={buildWhatsAppUrl(normalizeWhatsAppNumber(phone), greeting)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-2 inline-flex min-h-11 items-center self-start rounded-[10px] bg-wa px-4 text-sm font-semibold text-white hover:brightness-110"
+            >
+              Escribirle por WhatsApp · {phone}
+            </a>
+          )}
           {order.customer.notes && <span className="text-sm text-muted">Notas: {order.customer.notes}</span>}
         </div>
-        <span className={`rounded-full px-3 py-1 text-xs font-semibold ${STATUS_CLASS[order.status]}`}>
-          {STATUS_LABEL[order.status]}
-        </span>
+        <div className="flex flex-wrap gap-2">
+          <span className={`rounded-full px-3 py-1 text-xs font-semibold ${STATUS_CLASS[order.status]}`}>
+            {order.status === 'pending' && order.stage ? stageLabel(order.stage, order) : STATUS_LABEL[order.status]}
+          </span>
+          {showPayment && (
+            <span className={`rounded-full px-3 py-1 text-xs font-semibold ${order.paid ? STATUS_CLASS.completed : STATUS_CLASS.cancelled}`}>
+              {order.paid ? 'Pagado' : 'Sin pagar'}
+            </span>
+          )}
+        </div>
       </div>
 
       <ul className="flex flex-col divide-y divide-line text-sm">
@@ -128,6 +180,39 @@ function OrderCard({ order, productById, onSetStatus }: OrderCardProps) {
             return `${item.quantity} × ${item.productName ?? product?.name ?? item.productId}${model ? ` · ${model}` : ''}`;
           })}
         />
+      )}
+
+      {order.status !== 'cancelled' && (
+        <div className="flex flex-wrap items-center gap-2">
+          {order.status === 'pending' && (
+            <div role="group" aria-label="Avance del pedido" className="flex flex-wrap gap-2">
+              {STAGES.map((stage) => (
+                <button
+                  key={stage ?? 'received'}
+                  type="button"
+                  disabled={busy}
+                  aria-pressed={order.stage === stage}
+                  onClick={() => void updateDetails({ stage: stage ?? null })}
+                  className={`min-h-11 rounded-full border px-4 text-sm font-semibold ${
+                    order.stage === stage ? 'border-brand bg-brand text-white' : 'border-field bg-white text-ink hover:bg-brand-soft dark:bg-slate-900'
+                  }`}
+                >
+                  {stageLabel(stage, order)}
+                </button>
+              ))}
+            </div>
+          )}
+          <label className="flex min-h-11 items-center gap-2 px-1 text-sm font-semibold">
+            <input
+              type="checkbox"
+              checked={order.paid ?? false}
+              disabled={busy}
+              onChange={(event) => void updateDetails({ paid: event.target.checked })}
+              className="h-5 w-5 accent-brand"
+            />
+            Pagado
+          </label>
+        </div>
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -197,33 +282,49 @@ function OrderCard({ order, productById, onSetStatus }: OrderCardProps) {
   );
 }
 
-export function OrdersTab({ orders, products, onSetStatus }: OrdersTabProps) {
+export function OrdersTab({ orders, products, onSetStatus, onSetDetails }: OrdersTabProps) {
   const [filter, setFilter] = useState<Filter>('pending');
+  const [query, setQuery] = useState('');
+  const term = searchText(query);
+  const digits = query.replace(/\D/g, '');
+  const matchesSearch = (order: Order): boolean =>
+    !term ||
+    String(order.number) === term.replace(/^#/, '') ||
+    searchText(order.customer.name).includes(term) ||
+    (digits.length >= 4 && (order.customer.phone ?? '').replace(/\D/g, '').includes(digits));
   const productById = new Map(products.map((product) => [product.id, product]));
 
-  const count = (status: Filter) =>
-    status === 'all' ? orders.length : orders.filter((order) => order.status === status).length;
+  const count = (status: Filter) => orders.filter((order) => matchesFilter(order, status)).length;
 
   const visible = orders
-    .filter((order) => filter === 'all' || order.status === filter)
+    // Al buscar se miran todos los pedidos, sin importar en qué lista estén.
+    .filter((order) => (term ? matchesSearch(order) : matchesFilter(order, filter)))
     .sort((a, b) => b.createdAt - a.createdAt);
 
   return (
     <div className="flex flex-col gap-5">
       <p className="text-sm text-muted">
         Los pedidos llegan solos desde la tienda. Al <strong>concretar la venta</strong> se descuenta el stock y se
-        actualizan las ventas, las ganancias y el retorno sobre la inversión.
+        actualizan las ventas, las ganancias y el recupero de la inversión.
       </p>
+
+      <div className="flex max-w-md flex-col gap-1">
+        <label htmlFor="orders-search" className="text-sm font-semibold">Buscar en todos los pedidos</label>
+        <input id="orders-search" type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Nombre, N° de pedido o celular" className={inputClass} />
+      </div>
 
       <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar pedidos">
         {FILTERS.map(({ id, label }) => (
           <button
             key={id}
             type="button"
-            aria-pressed={filter === id}
-            onClick={() => setFilter(id)}
+            aria-pressed={!term && filter === id}
+            onClick={() => {
+              setFilter(id);
+              setQuery('');
+            }}
             className={`min-h-11 rounded-full border px-4 text-sm font-semibold ${
-              filter === id ? 'border-brand bg-brand text-white' : 'border-field bg-white text-ink hover:bg-brand-soft dark:bg-slate-900'
+              !term && filter === id ? 'border-brand bg-brand text-white' : 'border-field bg-white text-ink hover:bg-brand-soft dark:bg-slate-900'
             }`}
           >
             {label} ({count(id)})
@@ -232,10 +333,10 @@ export function OrdersTab({ orders, products, onSetStatus }: OrdersTabProps) {
       </div>
 
       {visible.length === 0 ? (
-        <p className={`${cardClass} text-sm text-muted`}>No hay pedidos en esta lista.</p>
+        <p className={`${cardClass} text-sm text-muted`}>{term ? 'Ningún pedido coincide con la búsqueda.' : 'No hay pedidos en esta lista.'}</p>
       ) : (
         visible.map((order) => (
-          <OrderCard key={order.id} order={order} productById={productById} onSetStatus={onSetStatus} />
+          <OrderCard key={order.id} order={order} productById={productById} onSetStatus={onSetStatus} onSetDetails={onSetDetails} />
         ))
       )}
     </div>

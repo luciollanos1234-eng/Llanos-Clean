@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { isVideoFile, youtubeId } from '@/lib/video';
 
 interface TipVideoProps {
@@ -9,6 +10,8 @@ interface TipVideoProps {
 const isSafeUrl = (value: string) => /^(\/(?!\/)|https:\/\/)/.test(value);
 
 export function TipVideo({ url, title, poster }: TipVideoProps) {
+  /** Los videos verticales (reels) se verían diminutos en un cuadro horizontal. */
+  const [portrait, setPortrait] = useState(false);
   if (!isSafeUrl(url)) return null;
 
   const youtube = youtubeId(url);
@@ -35,7 +38,8 @@ export function TipVideo({ url, title, poster }: TipVideoProps) {
         playsInline
         poster={poster && isSafeUrl(poster) ? poster : undefined}
         aria-label={title}
-        className="aspect-video w-full rounded-xl bg-slate-950 object-contain"
+        onLoadedMetadata={(event) => setPortrait(event.currentTarget.videoHeight > event.currentTarget.videoWidth)}
+        className={`w-full rounded-xl bg-slate-950 object-contain ${portrait ? 'aspect-[9/16] max-h-[70vh]' : 'aspect-video'}`}
       >
         <source src={url} />
         Tu navegador no puede reproducir este video.

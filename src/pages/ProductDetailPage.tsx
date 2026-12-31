@@ -7,14 +7,15 @@ import { TipVideo } from '@/components/TipVideo';
 import { useCart } from '@/hooks/useCart';
 import { useProducts } from '@/hooks/useProducts';
 import { CATEGORY_COLOR_STYLES } from '@/lib/categoryStyles';
-import { formatMoney } from '@/lib/format';
+import { formatMoney, stockText } from '@/lib/format';
 import { finalPrice } from '@/lib/pricing';
 import { Link, useParams } from 'react-router-dom';
+import { buildWhatsAppUrl } from '@/lib/whatsapp';
 import { showAddedToCart } from '@/lib/cartToast';
 import { useStoreSettings } from '@/hooks/StoreSettingsProvider';
 
 export default function ProductDetailPage() {
-  const { store, outOfStock } = useStoreSettings();
+  const { store, isSoldOut, shownStock } = useStoreSettings();
   const { productId } = useParams();
   const productsData = useProducts();
   const cart = useCart(productsData.products);
@@ -23,12 +24,12 @@ export default function ProductDetailPage() {
     ? productsData.categories.find((item) => item.id === product.category)
     : undefined;
 
-  const soldOut = product !== undefined && outOfStock.has(product.id);
+  const soldOut = product !== undefined && isSoldOut(product.id);
+  const left = product && shownStock(product.id);
 
   const addToCart = () => {
     if (!product || soldOut) return;
-    cart.add(product.id);
-    showAddedToCart(product.name);
+    showAddedToCart(product.name, cart.add(product.id));
   };
 
   return (
@@ -192,6 +193,11 @@ export default function ProductDetailPage() {
                   {formatMoney(finalPrice(product))}
                 </span>
                 <span className="mt-1 text-xs text-muted">IVA incluido</span>
+                {left !== undefined && (
+                  <span className="mt-2 text-sm font-semibold text-strong">
+                    {stockText(left)}
+                  </span>
+                )}
                 <button
                   type="button"
                   onClick={addToCart}
@@ -206,6 +212,17 @@ export default function ProductDetailPage() {
                 >
                   Ver carrito ({cart.totalUnits})
                 </Link>
+                <a
+                  href={buildWhatsAppUrl(
+                    '',
+                    `Mirá este producto de ${store.name}: ${product.name} (${product.size}) a ${formatMoney(finalPrice(product))}\n${window.location.origin}/producto/${encodeURIComponent(product.id)}`,
+                  )}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-3 inline-flex min-h-11 items-center justify-center text-sm font-semibold text-brand-dark underline dark:text-teal-200"
+                >
+                  Compartir por WhatsApp
+                </a>
               </aside>
             </div>
           </article>

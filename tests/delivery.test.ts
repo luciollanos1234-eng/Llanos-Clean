@@ -26,10 +26,13 @@ const ROUTE = {
 const passwordHash = hashAdminPassword('test-password-123');
 
 /** Levanta la API en memoria y reemplaza OpenRouteService por respuestas fijas. */
-async function startApi(t: TestContext, { conflicts = 0, layer = 'address', mapFailures = 0, mapStatus = 503 } = {}) {
+async function startApi(t: TestContext, { conflicts = 0, layer = 'address', mapFailures = 0, mapStatus = 503, stock = 1000 } = {}) {
   let saved: ServerData = emptyServerData();
   // Tarifa propia: los valores iniciales de la tienda se pueden cambiar sin romper los tests.
   saved.settings.shipping = { chargeFromKm: 2, pricePerKm: 1000, freeFromAmount: 0 };
+  if (stock > 0) {
+    saved.movements.push({ id: 'stock', createdAt: 1, date: '2026-12-01', note: '', type: 'purchase', productId: 'p1', quantity: stock, unitCost: 100 });
+  }
   let pendingConflicts = conflicts;
   const catalogData: ProductCatalog = {
     categories: [{ id: 'cat', label: 'Prueba', color: 'teal' }],
@@ -229,18 +232,20 @@ test('limits request size but still restores large backups with route links', as
 });
 
 test('completing an order sells stock without counting shipping, and cancelling reverts it', async (t) => {
-  const api = await startApi(t);
+  const api = await startApi(t, { stock: 2 });
   const cookie = await api.login();
   await api.send('POST', '/api/orders', orderBody('Junín 300'));
   const { id } = api.saved().orders[0];
   const setStatus = (status: string) => api.send('POST', `/api/admin/orders/${id}/status`, { status, date: '2026-12-20' }, cookie);
+  // Las unidades del pedido se vendieron por otro lado antes de concretarlo.
+  await api.send('POST', '/api/admin/movements', { type: 'sale', date: '2026-12-19', note: '', productId: 'p1', quantity: 2, unitPrice: 2500 }, cookie);
   assert.equal((await setStatus('completed')).status, 409);
   await api.send('POST', '/api/admin/movements', { type: 'purchase', date: '2026-12-19', note: '', productId: 'p1', quantity: 5, unitCost: 1000 }, cookie);
   assert.equal((await setStatus('completed')).status, 200);
-  const sale = api.saved().movements.find((movement) => movement.type === 'sale');
+  const sale = api.saved().movements.find((movement) => movement.type === 'sale' && movement.orderId === id);
   assert.ok(sale?.type === 'sale' && sale.quantity * sale.unitPrice === 5000);
   assert.equal((await setStatus('cancelled')).status, 200);
-  assert.ok(!api.saved().movements.some((movement) => movement.type === 'sale'));
+  assert.ok(!api.saved().movements.some((movement) => movement.type === 'sale' && movement.orderId === id));
 });
 
 test('applies the free shipping amount saved by the admin', async (t) => {
@@ -257,7 +262,7 @@ test('applies the free shipping amount saved by the admin', async (t) => {
 });
 
 test('publishes as out of stock only products whose loaded stock ran out', async (t) => {
-  const api = await startApi(t);
+  const api = await startApi(t, { stock: 0 });
   const cookie = await api.login();
   const outOfStock = async () => ((await (await api.send('GET', '/api/store-settings')).json()) as { outOfStock: string[] }).outOfStock;
   const move = (body: object) => api.send('POST', '/api/admin/movements', { date: '2026-12-19', note: '', productId: 'p1', quantity: 5, ...body }, cookie);
@@ -266,6 +271,18 @@ test('publishes as out of stock only products whose loaded stock ran out', async
   assert.deepEqual(await outOfStock(), []);
   await move({ type: 'sale', unitPrice: 2500 });
   assert.deepEqual(await outOfStock(), ['p1']);
+});
+
+test('publishes the units available of every product with stock', async (t) => {
+  const api = await startApi(t, { stock: 0 });
+  const cookie = await api.login();
+  const stockLeft = async () => ((await (await api.send('GET', '/api/store-settings')).json()) as { stockLeft: Record<string, number> }).stockLeft;
+  const move = (body: object) => api.send('POST', '/api/admin/movements', { date: '2026-12-19', note: '', productId: 'p1', ...body }, cookie);
+  assert.deepEqual(await stockLeft(), {});
+  await move({ type: 'purchase', quantity: 150, unitCost: 1000 });
+  assert.deepEqual(await stockLeft(), { p1: 150 });
+  await move({ type: 'sale', quantity: 150, unitPrice: 2500 });
+  assert.deepEqual(await stockLeft(), {});
 });
 
 test('cleans up addresses the way people write them', () => {

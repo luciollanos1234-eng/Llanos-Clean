@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CategoryDraft, ProductDraft, TipDraft } from '@/types';
-import { adminApi, ApiError, type SettingsPatch } from '../lib/api';
-import type { AdminSnapshot, NewMovement, OrderStatus } from '../types';
+import { adminApi, ApiError, type OrderDetailsPatch, type SettingsPatch } from '../lib/api';
+import type { AdminSnapshot, NewMovement, OrderStatus, PurchaseBatch } from '../types';
 
 /**
  * Cada cuánto se buscan pedidos nuevos. Cada consulta lee Vercel Blob, que en el plan gratis tiene un
@@ -99,6 +99,7 @@ export function useAdminData() {
   }, [adopt]);
 
   const addMovement = useCallback((movement: NewMovement) => run(() => adminApi.addMovement(movement)), [run]);
+  const addPurchase = useCallback((purchase: PurchaseBatch) => run(() => adminApi.addPurchase(purchase)), [run]);
   const updateMovement = useCallback(
     (id: string, movement: NewMovement) => run(() => adminApi.updateMovement(id, movement)),
     [run],
@@ -124,6 +125,10 @@ export function useAdminData() {
     (id: string, status: OrderStatus, date?: string) => run(() => adminApi.setOrderStatus(id, status, date)),
     [run],
   );
+  const setOrderDetails = useCallback(
+    (id: string, patch: OrderDetailsPatch) => run(() => adminApi.setOrderDetails(id, patch)),
+    [run],
+  );
 
   return {
     data,
@@ -141,10 +146,12 @@ export function useAdminData() {
     editTip,
     deleteTip,
     addMovement,
+    addPurchase,
     updateMovement,
     deleteMovement,
     updateSettings,
     restoreBackup,
     setOrderStatus,
+    setOrderDetails,
   };
 }

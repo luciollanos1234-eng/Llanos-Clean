@@ -88,6 +88,24 @@ export const TIPS: Tip[] = [
     ],
     relatedProduct: 'esponja',
   },
+  {
+    id: 'pileta-cristalina',
+    topic: 'Pileta',
+    active: true,
+    color: 'blue',
+    title: 'Pileta cristalina en 5 pasos',
+    summary: 'De agua verde a transparente, y cómo mantenerla así. No te bañes hasta que el cloro y el pH estén en rango.',
+    steps: [
+      'Sacá hojas e insectos pasando la red por toda la superficie. Para mantenerla, hacelo todos los días.',
+      'Cepillá paredes y fondo para aflojar las algas y la suciedad pegada.',
+      'Medí el cloro (ideal: 1 a 3 ppm) y el pH (ideal: 7,2 a 7,6). Si el pH está fuera de rango, corregilo. Repetí la medición 2 o 3 veces por semana.',
+      'Agregá el cloro al atardecer, con el filtro en marcha y la dosis de la etiqueta.',
+      'Usá floculante y dejá decantar toda la noche con la bomba apagada. A la mañana, aspirá el fondo despacio.',
+    ],
+    videoUrl: '/videos/reel-pileta.mp4',
+    poster: '/videos/reel-pileta.jpg',
+    relatedProduct: 'cloro granulado',
+  },
 ];
 
 export const SAFETY_RULES = [

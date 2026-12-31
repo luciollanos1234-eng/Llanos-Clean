@@ -1,5 +1,5 @@
 import type { CategoryDraft, ProductCatalog, ProductDraft, TipDraft } from '@/types';
-import type { AdminSnapshot, ServerData, NewMovement, OrderStatus } from '../types';
+import type { AdminSnapshot, ServerData, NewMovement, OrderStage, OrderStatus, PurchaseBatch } from '../types';
 import type { ShippingSettings, StoreProfile } from '@/types';
 import type { ShippingQuote } from '@/lib/ordersApi';
 
@@ -46,6 +46,12 @@ export interface SettingsPatch {
   shipping?: ShippingSettings;
 }
 
+export interface OrderDetailsPatch {
+  /** null: vuelve a recién llegado. */
+  stage?: OrderStage | null;
+  paid?: boolean;
+}
+
 export const catalogApi = {
   getProducts: () => request<ProductCatalog>('GET', '/api/products'),
 };
@@ -74,6 +80,7 @@ export const adminApi = {
   editTip: (id: string, tip: TipDraft) => request<AdminSnapshot>('PUT', `/api/admin/tips/${encodeURIComponent(id)}`, tip),
   deleteTip: (id: string) => request<AdminSnapshot>('DELETE', `/api/admin/tips/${encodeURIComponent(id)}`),
   addMovement: (movement: NewMovement) => request<AdminSnapshot>('POST', '/api/admin/movements', movement),
+  addPurchase: (purchase: PurchaseBatch) => request<AdminSnapshot>('POST', '/api/admin/purchases', purchase),
   updateMovement: (id: string, movement: NewMovement) =>
     request<AdminSnapshot>('PUT', `/api/admin/movements/${encodeURIComponent(id)}`, movement),
   deleteMovement: (id: string) => request<AdminSnapshot>('DELETE', `/api/admin/movements/${encodeURIComponent(id)}`),
@@ -81,4 +88,6 @@ export const adminApi = {
   getOrderRoute: (id: string) => request<ShippingQuote>('GET', `/api/admin/orders/${encodeURIComponent(id)}/route`),
   setOrderStatus: (id: string, status: OrderStatus, date?: string) =>
     request<AdminSnapshot>('POST', `/api/admin/orders/${encodeURIComponent(id)}/status`, { status, date }),
+  setOrderDetails: (id: string, patch: OrderDetailsPatch) =>
+    request<AdminSnapshot>('POST', `/api/admin/orders/${encodeURIComponent(id)}/details`, patch),
 };

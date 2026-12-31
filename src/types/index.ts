@@ -116,6 +116,8 @@ export interface CartLine {
 
 export interface CustomerData {
   name: string;
+  /** Celular de contacto, tal como lo escribió el cliente. */
+  phone?: string;
   address: string;
   city: string;
   /** Solo se pide si la tienda tiene números por provincia. */

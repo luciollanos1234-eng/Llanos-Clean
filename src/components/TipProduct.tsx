@@ -7,12 +7,12 @@ import type { Product } from '@/types';
 
 interface TipProductProps {
   product: Product;
-  onAdd: (productId: string) => void;
+  onAdd: (productId: string) => boolean;
 }
 
 /** Producto recomendado en un tip, con acceso al detalle y al pedido. */
 export function TipProduct({ product, onAdd }: TipProductProps) {
-  const soldOut = useStoreSettings().outOfStock.has(product.id);
+  const soldOut = useStoreSettings().isSoldOut(product.id);
   return (
     <div className="flex min-w-0 items-center justify-between gap-3">
       <Link to={`/producto/${encodeURIComponent(product.id)}`} className="min-w-0 text-sm hover:underline">
@@ -26,8 +26,7 @@ export function TipProduct({ product, onAdd }: TipProductProps) {
         type="button"
         disabled={soldOut}
         onClick={() => {
-          onAdd(product.id);
-          showAddedToCart(product.name);
+          showAddedToCart(product.name, onAdd(product.id));
         }}
         aria-label={soldOut ? `${product.name}: sin stock` : `Agregar ${product.name} al pedido`}
         className="min-h-11 flex-none rounded-lg bg-brand px-4 text-sm font-bold text-white transition-colors hover:bg-brand-dark disabled:cursor-not-allowed disabled:bg-wa-off"

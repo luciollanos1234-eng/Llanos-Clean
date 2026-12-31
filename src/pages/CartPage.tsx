@@ -1,11 +1,13 @@
 import { CartSection } from '@/components/CartSection';
 import { Footer } from '@/components/Footer';
+import { RepeatOrder } from '@/components/RepeatOrder';
 import { ScrollToTopButton } from '@/components/ScrollToTopButton';
 import { TopBar } from '@/components/TopBar';
 import { BrandLogo } from '@/components/BrandLogo';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { useCart } from '@/hooks/useCart';
 import { useProducts } from '@/hooks/useProducts';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useStoreSettings } from '@/hooks/StoreSettingsProvider';
 
@@ -13,6 +15,8 @@ export default function CartPage() {
   const { store } = useStoreSettings();
   const productsData = useProducts();
   const cart = useCart(productsData.products);
+  /** Recién enviado el pedido no se ofrece repetirlo. */
+  const [sent, setSent] = useState(false);
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -53,14 +57,24 @@ export default function CartPage() {
         {productsData.loading ? (
           <p role="status" className="py-12 text-center text-sm text-muted">Cargando productos…</p>
         ) : (
+          <>
+          {cart.lines.length === 0 && !sent && (
+            <div className="mx-auto mb-4 max-w-[1280px] px-4 sm:px-6">
+              <RepeatOrder products={productsData.products} onRepeat={cart.repeat} />
+            </div>
+          )}
           <CartSection
             lines={cart.lines}
             totalUnits={cart.totalUnits}
             total={cart.total}
             onQuantityChange={cart.setQuantity}
             onRemove={cart.remove}
-            onOrderSent={cart.clear}
+            onOrderSent={() => {
+              setSent(true);
+              cart.clear();
+            }}
           />
+          </>
         )}
       </main>
 

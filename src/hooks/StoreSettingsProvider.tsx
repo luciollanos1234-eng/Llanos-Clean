@@ -10,8 +10,12 @@ interface StoreSettingsValue {
   shipping: ShippingSettings;
   /** Ubicación del local, para centrar los mapas. */
   origin: GeoPoint | null;
-  /** Productos agotados (ids). */
-  outOfStock: ReadonlySet<string>;
+  /** Agotado o sin stock cargado: no se puede pedir. */
+  isSoldOut: (productId: string) => boolean;
+  /** Unidades disponibles; los productos sin stock no figuran. */
+  stockLeft: ReadonlyMap<string, number>;
+  /** Stock que se muestra: 0 si no hay stock cargado; undefined mientras no se sabe. */
+  shownStock: (productId: string) => number | undefined;
   refresh: () => Promise<void>;
 }
 
@@ -34,7 +38,8 @@ export function StoreSettingsProvider({ children }: { children: ReactNode }) {
   const [store, setStore] = useState<StoreProfile>(() => withWhatsApp(STORE));
   const [shipping, setShipping] = useState<ShippingSettings>(DEFAULT_SHIPPING_SETTINGS);
   const [origin, setOrigin] = useState<GeoPoint | null>(null);
-  const [outOfStock, setOutOfStock] = useState<ReadonlySet<string>>(new Set());
+  const [stockLeft, setStockLeft] = useState<ReadonlyMap<string, number>>(new Map());
+  const [stockLoaded, setStockLoaded] = useState(false);
 
   /** Después de guardar se pide una copia nueva, no la que la red guarda por 30 s. */
   const load = useCallback(async (afterSave: boolean) => {
@@ -45,18 +50,21 @@ export function StoreSettingsProvider({ children }: { children: ReactNode }) {
         store: StoreProfile;
         shipping: ShippingSettings;
         origin?: GeoPoint | null;
-        outOfStock?: string[];
+        stockLeft?: Record<string, number>;
       };
       setStore(withWhatsApp(body.store));
       setShipping(body.shipping);
       setOrigin(body.origin ?? null);
-      setOutOfStock(new Set(body.outOfStock ?? []));
+      setStockLeft(new Map(Object.entries(body.stockLeft ?? {})));
+      setStockLoaded(body.stockLeft !== undefined);
     } catch (error) {
       console.error(error);
     }
   }, []);
 
   const refresh = useCallback(() => load(true), [load]);
+  const shownStock = useCallback((productId: string) => (stockLoaded ? stockLeft.get(productId) ?? 0 : undefined), [stockLoaded, stockLeft]);
+  const isSoldOut = useCallback((productId: string) => shownStock(productId) === 0, [shownStock]);
 
   useEffect(() => {
     let last = Date.now();
@@ -71,7 +79,7 @@ export function StoreSettingsProvider({ children }: { children: ReactNode }) {
   }, [load]);
 
   return (
-    <StoreSettingsContext.Provider value={{ store, shipping, origin, outOfStock, refresh }}>
+    <StoreSettingsContext.Provider value={{ store, shipping, origin, isSoldOut, stockLeft, shownStock, refresh }}>
       {children}
     </StoreSettingsContext.Provider>
   );

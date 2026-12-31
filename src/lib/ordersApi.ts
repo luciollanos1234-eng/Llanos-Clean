@@ -42,6 +42,8 @@ export interface SubmittedOrder {
   number: number | null;
   /** Entrega confirmada por el servidor (null si no respondió). */
   delivery: DeliveryInfo | null;
+  /** El servidor revisó el pedido y pide corregirlo (por ejemplo, falta stock): no hay que mandarlo por WhatsApp. */
+  rejected?: string;
 }
 
 /**
@@ -64,6 +66,10 @@ export async function submitOrder(
         items: lines.map((line) => ({ productId: line.product.id, quantity: line.quantity })),
       }),
     });
+    if (response.status === 400 || response.status === 422) {
+      const failure = (await response.json().catch(() => null)) as { error?: string } | null;
+      return { number: null, delivery: null, rejected: failure?.error ?? 'Revisá los datos del pedido.' };
+    }
     if (!response.ok) return { number: null, delivery: null };
     const body = (await response.json()) as { number?: unknown; delivery?: DeliveryInfo };
     return {

@@ -6,7 +6,7 @@ import { TipProduct } from './TipProduct';
 interface TipDialogProps {
   tip: Tip;
   product?: Product;
-  onAdd: (productId: string) => void;
+  onAdd: (productId: string) => boolean;
   onClose: () => void;
 }
 

@@ -13,7 +13,9 @@ const stepButton =
 
 export function CartLineRow({ line, onQuantityChange, onRemove }: CartLineRowProps) {
   const { product, quantity, unitPrice, subtotal } = line;
-  const soldOut = useStoreSettings().outOfStock.has(product.id);
+  const { isSoldOut, stockLeft } = useStoreSettings();
+  const soldOut = isSoldOut(product.id);
+  const left = stockLeft.get(product.id) ?? Infinity;
 
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-line pb-4">
@@ -23,6 +25,12 @@ export function CartLineRow({ line, onQuantityChange, onRemove }: CartLineRowPro
           Modelo {product.model} · Cód. {product.code} · {product.size}
         </span>
         <span className="text-[13px] text-muted">{formatMoney(unitPrice)} c/u</span>
+        {!soldOut && quantity >= left && (
+          <span className={`text-[13px] font-semibold ${quantity > left ? 'text-danger' : 'text-muted'}`}>
+            {left === 1 ? 'Queda 1 unidad' : `Quedan ${left} unidades`}
+            {quantity > left && ': bajá la cantidad para continuar'}
+          </span>
+        )}
         {soldOut && <span className="text-[13px] font-semibold text-danger">Sin stock: quitalo para continuar</span>}
       </div>
 
@@ -42,7 +50,7 @@ export function CartLineRow({ line, onQuantityChange, onRemove }: CartLineRowPro
           type="button"
           aria-label={`Agregar una unidad de ${product.name}`}
           onClick={() => onQuantityChange(product.id, quantity + 1)}
-          disabled={soldOut}
+          disabled={soldOut || quantity >= left}
           className={`${stepButton} disabled:cursor-not-allowed disabled:opacity-50`}
         >
           +

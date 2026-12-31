@@ -2,6 +2,7 @@ import type { Order } from '../src/features/admin/types';
 import { formatMoney } from '../src/lib/format.js';
 import { deliveryPlace } from '../src/lib/provinces.js';
 import { feeText } from '../src/lib/shipping.js';
+import { normalizeWhatsAppNumber } from '../src/lib/whatsapp.js';
 
 const RESEND_URL = 'https://api.resend.com/emails';
 const TIMEOUT_MS = 4000;
@@ -50,6 +51,7 @@ export function buildOrderEmail(order: Order): { subject: string; text: string; 
     `Nuevo pedido N° ${order.number}`,
     '',
     `Cliente: ${customer.name}`,
+    customer.phone ? `Celular: ${customer.phone}` : '',
     `Entrega: ${addressText}`,
     `${deliveryText}`,
     order.delivery?.routeUrl ? `Ruta: ${order.delivery.routeUrl}` : '',
@@ -68,6 +70,7 @@ export function buildOrderEmail(order: Order): { subject: string; text: string; 
   const html = `<div style="font-family:Arial,sans-serif;font-size:15px;color:#0e2a2b">
 <h2 style="margin:0 0 12px">Nuevo pedido N° ${order.number}</h2>
 <p style="margin:0 0 4px"><b>Cliente:</b> ${escapeHtml(customer.name)}</p>
+${customer.phone ? `<p style="margin:0 0 4px"><b>Celular:</b> <a href="https://wa.me/${normalizeWhatsAppNumber(customer.phone)}">${escapeHtml(customer.phone)}</a></p>` : ''}
 <p style="margin:0 0 4px"><b>Entrega:</b> ${escapeHtml(addressText)}</p>
 <p style="margin:0 0 4px">${escapeHtml(deliveryText)}${order.delivery?.routeUrl ? ` · <a href="${escapeHtml(order.delivery.routeUrl)}">Ver ruta</a>` : ''}</p>
 ${customer.notes ? `<p style="margin:0 0 4px"><b>Notas:</b> ${escapeHtml(customer.notes)}</p>` : ''}

@@ -79,13 +79,13 @@ export function SettingsTab({
       return;
     }
     if (!date) {
-      setMessage({ ok: false, text: 'Elegí la fecha de la inversión.' });
+      setMessage({ ok: false, text: 'Elegí la fecha del capital inicial.' });
       return;
     }
     setBusy(true);
     const failure = await onSetInvestment(value, date);
     setBusy(false);
-    setMessage(failure ? { ok: false, text: failure } : { ok: true, text: 'Inversión inicial guardada.' });
+    setMessage(failure ? { ok: false, text: failure } : { ok: true, text: 'Capital inicial guardado.' });
   };
 
   /** Un solo botón guarda todo lo que cambió: así no queda nada editado sin guardar. */
@@ -280,11 +280,12 @@ export function SettingsTab({
 
       <div className="grid grid-cols-1 gap-6 md:grid-cols-[repeat(auto-fit,minmax(320px,1fr))]">
       <form autoComplete="off" onSubmit={saveInvestment} className={`${cardClass} flex flex-col gap-3`}>
-        <h2 className="font-display text-xl font-semibold">Inversión inicial</h2>
+        <h2 className="font-display text-xl font-semibold">Capital inicial</h2>
         <p className="text-sm text-muted">
-          Es el capital con el que arrancó el negocio. Todos los resultados se comparan contra este monto.
+          Es la plata con la que arrancó el negocio. Se usa para calcular el efectivo disponible; la inversión del
+          Resumen sale de las compras de stock.
         </p>
-        <label htmlFor="inv-amount" className={labelClass}>Monto invertido ($)</label>
+        <label htmlFor="inv-amount" className={labelClass}>Monto ($)</label>
         <input id="inv-amount" type="number" min={0} step="any" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} className={inputClass} />
         <label htmlFor="inv-date" className={labelClass}>Fecha</label>
         <input id="inv-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} className={inputClass} />
@@ -295,7 +296,7 @@ export function SettingsTab({
         )}
         <div>
           <button type="submit" disabled={busy} className={primaryButton}>
-            {busy ? 'Guardando…' : 'Guardar inversión'}
+            {busy ? 'Guardando…' : 'Guardar capital'}
           </button>
         </div>
       </form>

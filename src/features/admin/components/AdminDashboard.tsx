@@ -44,6 +44,12 @@ export function AdminDashboard() {
 
   const accounting = useMemo(() => (data ? computeAccounting(data) : null), [data]);
 
+  /** El menú queda fijo al bajar: al cambiar de sección se empieza desde arriba. */
+  const openTab = (next: TabId) => {
+    setTab(next);
+    window.scrollTo({ top: 0 });
+  };
+
   const quickAction = useCallback((type: MovementType, productId: string) => {
     setDraft((prev) => ({ type, productId, key: prev.key + 1 }));
     setTab('movements');
@@ -97,7 +103,7 @@ export function AdminDashboard() {
                 <button
                   type="button"
                   aria-current={tab === item.id ? 'page' : undefined}
-                  onClick={() => setTab(item.id)}
+                  onClick={() => openTab(item.id)}
                   className={`flex min-h-11 w-full items-center justify-between rounded-xl px-4 text-left text-sm font-semibold transition ${
                     tab === item.id
                       ? 'bg-white text-[#123d3a] shadow-sm'
@@ -134,7 +140,7 @@ export function AdminDashboard() {
       </aside>
 
       <div className="md:pl-60">
-        <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/95 backdrop-blur dark:border-slate-700 dark:bg-slate-900/95">
+        <header className="border-b border-slate-200 bg-white/95 backdrop-blur dark:border-slate-700 dark:bg-slate-900/95 md:sticky md:top-0 md:z-10">
           <div className="flex min-h-16 flex-wrap items-center justify-between gap-2 px-4 py-2 md:flex-nowrap md:px-8 md:py-0">
             <div className="min-w-0 w-full md:flex-1">
               <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Panel privado</p>
@@ -166,19 +172,22 @@ export function AdminDashboard() {
           </div>
         </header>
 
-        <nav aria-label="Secciones del panel" className="overflow-x-auto border-b border-slate-200 bg-white md:hidden dark:border-slate-700 dark:bg-slate-900">
+        <nav aria-label="Secciones del panel" className="sticky top-0 z-10 overflow-x-auto border-b border-slate-200 bg-white md:hidden dark:border-slate-700 dark:bg-slate-900">
           <div className="flex px-2">
             {TABS.map((item) => (
               <button
                 type="button"
                 key={item.id}
                 aria-current={tab === item.id ? 'page' : undefined}
-                onClick={() => setTab(item.id)}
+                onClick={() => openTab(item.id)}
                 className={`min-h-12 shrink-0 border-b-2 px-4 text-sm font-semibold ${
                   tab === item.id ? 'border-[#0f766e] text-[#0f766e]' : 'border-transparent text-slate-500 dark:text-slate-400'
                 }`}
               >
                 {item.label}
+                {item.id === 'orders' && pendingOrders > 0 && (
+                  <span className="ml-1.5 rounded-full bg-[#e3a62f] px-2 py-0.5 text-xs text-[#3d2604]">{pendingOrders}</span>
+                )}
               </button>
             ))}
           </div>
@@ -195,7 +204,7 @@ export function AdminDashboard() {
               <button
                 type="button"
                 onClick={() => {
-                  setTab('orders');
+                  openTab('orders');
                   dismiss();
                 }}
                 className="min-h-11 rounded-xl bg-[#6b4208] px-4 text-sm font-bold text-white"
@@ -205,7 +214,7 @@ export function AdminDashboard() {
             </div>
           )}
           {tab === 'summary' && <SummaryTab accounting={accounting} settings={data.settings} products={data.products} />}
-          {tab === 'orders' && <OrdersTab orders={data.orders} products={data.products} onSetStatus={admin.setOrderStatus} />}
+          {tab === 'orders' && <OrdersTab orders={data.orders} products={data.products} onSetStatus={admin.setOrderStatus} onSetDetails={admin.setOrderDetails} />}
           {tab === 'products' && (
             <ProductsTab
               products={data.products}
@@ -248,6 +257,7 @@ export function AdminDashboard() {
               accounting={accounting}
               draft={draft}
               onAdd={admin.addMovement}
+              onAddPurchase={admin.addPurchase}
               onUpdate={admin.updateMovement}
               onDelete={admin.deleteMovement}
             />
