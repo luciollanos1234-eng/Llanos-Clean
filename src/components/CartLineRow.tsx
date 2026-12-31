@@ -13,9 +13,9 @@ const stepButton =
 
 export function CartLineRow({ line, onQuantityChange, onRemove }: CartLineRowProps) {
   const { product, quantity, unitPrice, subtotal } = line;
-  const { isSoldOut, stockLeft } = useStoreSettings();
+  const { isSoldOut, stockOf } = useStoreSettings();
   const soldOut = isSoldOut(product.id);
-  const left = stockLeft.get(product.id) ?? Infinity;
+  const left = stockOf(product.id) ?? Infinity;
 
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-line pb-4">

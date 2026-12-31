@@ -13,10 +13,15 @@ interface ProductCardProps {
 }
 
 export function ProductCard({ product, category, onAdd }: ProductCardProps) {
-  const { isSoldOut, shownStock } = useStoreSettings();
+  const { isSoldOut, stockOf } = useStoreSettings();
   const soldOut = isSoldOut(product.id);
-  const left = shownStock(product.id);
+  const left = stockOf(product.id);
   const onOffer = product.discount > 0;
+  const badge = (soldOut || onOffer) && (
+    <span className={`absolute right-3 top-3 rounded-full px-2.5 py-1 text-xs font-semibold text-white ${soldOut ? "bg-slate-800" : "bg-offer"}`}>
+      {soldOut ? "Sin stock" : `-${product.discount}%`}
+    </span>
+  );
 
   return (
     <article className="flex h-full min-h-[420px] min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-white dark:bg-slate-900 md:min-h-0">
@@ -39,16 +44,7 @@ export function ProductCard({ product, category, onAdd }: ProductCardProps) {
             >
               {category.label}
             </span>
-            {soldOut && (
-              <span className="absolute right-3 top-3 rounded-full bg-slate-800 px-2.5 py-1 text-xs font-semibold text-white">
-                Sin stock
-              </span>
-            )}
-            {onOffer && !soldOut && (
-              <span className="absolute right-3 top-3 rounded-full bg-offer px-2.5 py-1 text-xs font-semibold text-white">
-                -{product.discount}%
-              </span>
-            )}
+            {badge}
           </div>
         ) : (
         <div
@@ -60,16 +56,7 @@ export function ProductCard({ product, category, onAdd }: ProductCardProps) {
           <span className="break-words font-display text-2xl font-bold tracking-tight sm:text-[30px]">
             {product.model}
           </span>
-          {soldOut && (
-            <span className="absolute right-3 top-3 rounded-full bg-slate-800 px-2.5 py-1 text-xs font-semibold text-white">
-              Sin stock
-            </span>
-          )}
-          {onOffer && !soldOut && (
-            <span className="absolute right-3 top-3 rounded-full bg-offer px-2.5 py-1 text-xs font-semibold text-white">
-              -{product.discount}%
-            </span>
-          )}
+          {badge}
         </div>
         )}
 

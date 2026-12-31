@@ -15,7 +15,8 @@ import { useCart } from '@/hooks/useCart';
 import { useProducts } from '@/hooks/useProducts';
 import { useStoreSettings } from '@/hooks/StoreSettingsProvider';
 import { CATEGORY_COLOR_STYLES } from '@/lib/categoryStyles';
-import { findTipProduct, normalize } from '@/lib/tips';
+import { searchText } from '@/lib/text';
+import { findTipProduct } from '@/lib/tips';
 import type { Tip } from '@/types';
 
 const ALL = 'Todos';
@@ -42,11 +43,11 @@ export default function TipsPage() {
 
   const topics = [ALL, ...new Set(tips.map((tip) => tip.topic))];
   const activeTopic = topics.includes(topic) ? topic : ALL;
-  const term = normalize(query);
+  const term = searchText(query);
   const visible = tips.filter(
     (tip) =>
       (activeTopic === ALL || tip.topic === activeTopic) &&
-      (!term || normalize([tip.title, tip.summary, tip.topic, ...tip.steps].join(' ')).includes(term)),
+      (!term || searchText([tip.title, tip.summary, tip.topic, ...tip.steps].join(' ')).includes(term)),
   );
   // El destacado solo se separa cuando se ve la lista completa.
   const featured = activeTopic === ALL && !term ? (tips.find((tip) => tip.featured) ?? tips[0]) : undefined;

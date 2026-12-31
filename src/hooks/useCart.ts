@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useStoreSettings } from './StoreSettingsProvider';
 import { finalPrice } from '@/lib/pricing';
+import { readStoredItems, writeStored } from '@/lib/storage';
 import type { CartItem, CartLine, Product } from '@/types';
 
 const CART_STORAGE_KEY = 'llanos-clean-cart';
@@ -9,48 +10,23 @@ const MAX_QUANTITY = 999;
 
 const clampQuantity = (quantity: number): number => Math.min(MAX_QUANTITY, Math.max(0, Math.floor(quantity)));
 
-function loadCartItems(): CartItem[] {
-  try {
-    const storedItems = localStorage.getItem(CART_STORAGE_KEY);
-    if (!storedItems) return [];
-
-    const parsedItems: unknown = JSON.parse(storedItems);
-    if (!Array.isArray(parsedItems)) return [];
-
-    return parsedItems
-      .filter(
-        (item): item is CartItem =>
-          typeof item === 'object'
-          && item !== null
-          && typeof (item as CartItem).productId === 'string'
-          && typeof (item as CartItem).quantity === 'number'
-          && Number.isFinite((item as CartItem).quantity),
-      )
-      .map((item) => ({ productId: item.productId, quantity: clampQuantity(item.quantity) }))
-      .filter((item) => item.quantity > 0);
-  } catch {
-    return [];
-  }
-}
+const loadCartItems = (): CartItem[] =>
+  readStoredItems(CART_STORAGE_KEY)
+    .map(({ productId, quantity }) => ({ productId, quantity: clampQuantity(quantity) }))
+    .filter((item) => item.quantity > 0);
 
 export function useCart(products: Product[]) {
-  const { stockLeft } = useStoreSettings();
+  const { stockOf } = useStoreSettings();
   const [items, setItems] = useState<CartItem[]>(loadCartItems);
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(items));
-    } catch {
-      // Navegación privada o almacenamiento lleno: el carrito sigue funcionando sin guardarse.
-    }
-  }, [items]);
+  useEffect(() => writeStored(CART_STORAGE_KEY, items), [items]);
 
   const productById = useMemo(
     () => new Map(products.map((product) => [product.id, product])),
     [products],
   );
 
-  const limitOf = useCallback((productId: string) => Math.min(MAX_QUANTITY, stockLeft.get(productId) ?? MAX_QUANTITY), [stockLeft]);
+  const limitOf = useCallback((productId: string) => Math.min(MAX_QUANTITY, stockOf(productId) ?? MAX_QUANTITY), [stockOf]);
 
   /** Suma una unidad. Devuelve false si ya está en el carrito todo lo que queda. */
   const add = useCallback((productId: string): boolean => {

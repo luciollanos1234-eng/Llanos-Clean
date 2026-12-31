@@ -4,6 +4,7 @@
  * HeiGIT retira Pelias el 31/03/2027: desde entonces alcanza con quitar `searchPelias`.
  */
 import type { GeoPoint } from '../src/lib/shipping.js';
+import { searchText } from '../src/lib/text.js';
 import { getJson } from './heigit.js';
 
 /** Sin localidad que lo confirme, un resultado más lejano que esto se considera de otra ciudad. */
@@ -38,12 +39,7 @@ const isNum = (value: unknown): value is number => typeof value === 'number' && 
 const text = (value: unknown): string => (typeof value === 'string' ? value : '');
 
 const words = (value: string): string[] =>
-  value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .split(/[^a-z0-9]+/)
-    .filter(Boolean);
+  searchText(value).split(/[^a-z0-9]+/).filter(Boolean);
 
 /** Palabras que la gente escribe u omite sin que cambie la calle. */
 const OPTIONAL_WORDS = new Set([
