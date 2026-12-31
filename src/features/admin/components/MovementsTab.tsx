@@ -4,27 +4,31 @@ import type { Product } from '@/types';
 import { MOVEMENT_LABELS, MOVEMENT_TYPES } from '../constants';
 import type { Accounting } from '../lib/accounting';
 import { movementAmount } from '../lib/export';
-import type { Movement, MovementType, NewMovement } from '../types';
+import type { Movement, MovementType, NewMovement, PurchaseBatch } from '../types';
 import { EXPENSE_CATEGORIES, expenseCategory } from '../expenseCategories';
 import { cardClass, inputClass, secondaryButton, tdClass, thClass } from '../ui';
 import { MovementForm } from './MovementForm';
+import { PurchaseForm } from './PurchaseForm';
 
 interface MovementsTabProps {
   products: Product[];
   accounting: Accounting;
   draft: { type: MovementType; productId: string; key: number };
   onAdd: (movement: NewMovement) => Promise<string | null>;
+  onAddPurchase: (purchase: PurchaseBatch) => Promise<string | null>;
   onUpdate: (id: string, movement: NewMovement) => Promise<string | null>;
   onDelete: (id: string) => Promise<string | null>;
 }
 
 const PAGE_SIZE = 100;
 
-export function MovementsTab({ products, accounting, draft, onAdd, onUpdate, onDelete }: MovementsTabProps) {
+export function MovementsTab({ products, accounting, draft, onAdd, onAddPurchase, onUpdate, onDelete }: MovementsTabProps) {
   const [filter, setFilter] = useState<MovementType | 'all'>('all');
   const [limit, setLimit] = useState(PAGE_SIZE);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [editing, setEditing] = useState<Movement | null>(null);
+
+  const [purchasing, setPurchasing] = useState(false);
 
   const productById = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
   const expenseTotals = useMemo(() => {
@@ -80,6 +84,15 @@ export function MovementsTab({ products, accounting, draft, onAdd, onUpdate, onD
           onSaved={() => setEditing(null)}
           onSubmit={(movement) => onUpdate(editing.id, movement)}
         />
+      )}
+      {purchasing ? (
+        <PurchaseForm products={products} onSubmit={onAddPurchase} onClose={() => setPurchasing(false)} />
+      ) : (
+        <div>
+          <button type="button" onClick={() => setPurchasing(true)} className={secondaryButton}>
+            Cargar compra con varios productos
+          </button>
+        </div>
       )}
       <MovementForm
         key={draft.key}

@@ -72,6 +72,13 @@ type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K>
 
 export type NewMovement = DistributiveOmit<Movement, 'id' | 'createdAt'>;
 
+/** Compra de stock con varios productos. */
+export interface PurchaseBatch {
+  date: string;
+  note: string;
+  items: { productId: string; quantity: number; unitCost: number }[];
+}
+
 export interface AdminSettings {
   initialInvestment: number;
   /** Fecha de la inversión inicial, YYYY-MM-DD. */
@@ -90,8 +97,13 @@ export interface AdminData {
 
 export type OrderStatus = 'pending' | 'completed' | 'cancelled';
 
+/** Avance de un pedido pendiente. Sin valor: recién llegado. */
+export type OrderStage = 'preparing' | 'shipped';
+
 export interface OrderCustomer {
   name: string;
+  /** Los pedidos anteriores a esta función no lo tienen. */
+  phone?: string;
   address: string;
   city: string;
   province?: string;
@@ -120,6 +132,9 @@ export interface Order {
   /** Los pedidos históricos no tienen datos de entrega. */
   delivery?: DeliveryInfo;
   completedAt?: number;
+  stage?: OrderStage;
+  /** Cobrado. Los pedidos viejos no tienen el dato. */
+  paid?: boolean;
 }
 
 /** Todo lo que guarda el servidor. */

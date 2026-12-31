@@ -41,8 +41,36 @@ function Bar({ label, value, max, barClass }: BarProps) {
   );
 }
 
+const TOP_SIZE = 5;
+
+interface TopListProps {
+  title: string;
+  rows: { id: string; name: string; value: string; detail: string }[];
+}
+
+function TopList({ title, rows }: TopListProps) {
+  return (
+    <section className={`${cardClass} flex flex-col gap-3`} aria-label={title}>
+      <h2 className="font-display text-xl font-semibold">{title}</h2>
+      {rows.length === 0 ? (
+        <p className="text-sm text-muted">Todavía no hay ventas para comparar.</p>
+      ) : (
+        <ol className="flex flex-col divide-y divide-line text-sm">
+          {rows.map((row, index) => (
+            <li key={row.id} className="flex items-center justify-between gap-3 py-2">
+              <span className="min-w-0 break-words"><span className="text-muted">{index + 1}.</span> <strong>{row.name}</strong></span>
+              <span className="shrink-0 text-right"><strong>{row.value}</strong><span className="block text-xs text-muted">{row.detail}</span></span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
+  );
+}
+
 export function SummaryTab({ accounting, settings, products }: SummaryTabProps) {
-  const { invested, recovered, roi } = accounting;
+  const { invested, net, balance, recovered } = accounting;
+  const barMax = Math.max(invested, net);
 
   const alerts = products.flatMap((product) => {
     const stock = accounting.positions.get(product.id)?.stock ?? 0;
@@ -52,12 +80,20 @@ export function SummaryTab({ accounting, settings, products }: SummaryTabProps) 
     return [];
   });
 
+  const nameById = new Map(products.map((product) => [product.id, `${product.name} · ${product.model}`]));
+  const sold = [...accounting.productStats].map(([id, stats]) => ({ id, name: nameById.get(id) ?? id, ...stats }));
+  const unitsText = (units: number) => `${units} ${units === 1 ? 'unidad' : 'unidades'}`;
+  const topSold = [...sold].sort((a, b) => b.units - a.units).slice(0, TOP_SIZE)
+    .map((row) => ({ id: row.id, name: row.name, value: unitsText(row.units), detail: `${formatMoney(row.revenue)} vendidos` }));
+  const topProfit = sold.filter((row) => row.profit > 0).sort((a, b) => b.profit - a.profit).slice(0, TOP_SIZE)
+    .map((row) => ({ id: row.id, name: row.name, value: formatMoney(row.profit), detail: `de ganancia en ${unitsText(row.units)}` }));
+
   return (
     <div className="flex flex-col gap-6">
       {invested === 0 && (
         <p role="status" className="rounded-2xl border border-dashed border-field bg-white p-5 text-[15px] text-strong dark:bg-slate-900">
-          Todavía no cargaste la inversión inicial. Hacelo en <strong>Configuración</strong> para ver el
-          resultado y el retorno sobre lo invertido.
+          Todavía no registraste compras de stock. Cargalas en <strong>Movimientos</strong> para ver cuánto
+          invertiste y cuánto vas recuperando.
         </p>
       )}
 
@@ -65,8 +101,8 @@ export function SummaryTab({ accounting, settings, products }: SummaryTabProps) 
         <h2 className="font-display text-xl font-semibold">Inversión vs. resultado</h2>
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-[repeat(auto-fit,minmax(280px,1fr))]">
           <div className="flex flex-col gap-4">
-            <Bar label="Inversión total" value={invested} max={Math.max(invested, accounting.equity)} barClass="bg-field" />
-            <Bar label="Patrimonio actual (efectivo + stock)" value={accounting.equity} max={Math.max(invested, accounting.equity)} barClass="bg-brand" />
+            <Bar label="Inversión (compras de stock)" value={invested} max={barMax} barClass="bg-field" />
+            <Bar label="Recuperado con ganancias" value={net} max={barMax} barClass="bg-brand" />
           </div>
           <div className="flex flex-col gap-4">
             <Bar label="Ganancias (ganancia bruta)" value={Math.max(accounting.grossProfit, 0)} max={Math.max(accounting.grossProfit, accounting.losses + accounting.expenses)} barClass="bg-wa" />
@@ -76,20 +112,23 @@ export function SummaryTab({ accounting, settings, products }: SummaryTabProps) 
         {invested > 0 && (
           <p
             role="status"
-            className={`rounded-[10px] px-4 py-3 text-[15px] font-medium ${accounting.net >= 0 ? 'bg-brand-soft text-brand-deeper dark:text-teal-100' : 'bg-[#f5e3e0] text-danger dark:bg-red-950'}`}
+            className={`rounded-[10px] px-4 py-3 text-[15px] font-medium ${balance >= 0 ? 'bg-brand-soft text-brand-deeper dark:text-teal-100' : 'bg-[#f5e3e0] text-danger dark:bg-red-950'}`}
           >
-            {accounting.net >= 0
-              ? `Ya recuperaste la inversión y estás en ganancia: ${formatMoney(accounting.net)} por encima de lo invertido.`
-              : `Todavía no recuperaste la inversión: te faltan ${formatMoney(-accounting.net)}.`}
+            {balance > 0
+              ? `Ya recuperaste la inversión y la superaste por ${formatMoney(balance)}.`
+              : balance === 0
+                ? 'Ya recuperaste toda la inversión.'
+                : `Todavía no recuperaste la inversión: te faltan ${formatMoney(-balance)}.`}
           </p>
         )}
       </section>
 
       <section aria-label="Resultado" className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-4">
-        <StatCard label="Resultado neto desde la inversión" value={formatMoney(accounting.net)} tone={signedTone(accounting.net)} hint="Ganancia bruta − mermas − gastos" />
-        <StatCard label="Retorno sobre la inversión (ROI)" value={roi === null ? '—' : formatPercent(roi)} tone={roi === null ? 'neutral' : signedTone(roi)} />
+        <StatCard label="Ganancia de las ventas" value={formatMoney(accounting.net)} tone={signedTone(accounting.net)} hint="Ganancia bruta + envíos − mermas − gastos" />
+        <StatCard label={balance > 0 ? 'Por encima de la inversión' : 'Falta recuperar'} value={formatMoney(Math.abs(balance))} tone={signedTone(balance)} hint={balance > 0 ? 'Ganancia − inversión' : 'Inversión − ganancia'} />
         <StatCard label="Ganancia bruta" value={formatMoney(accounting.grossProfit)} tone={signedTone(accounting.grossProfit)} hint="Ventas − costo de lo vendido" />
         <StatCard label="Ventas" value={formatMoney(accounting.revenue)} />
+        <StatCard label="Envíos cobrados" value={formatMoney(accounting.shippingIncome)} hint="De pedidos concretados" />
         <StatCard label="Costo de lo vendido" value={formatMoney(accounting.cogs)} />
         <StatCard label="Pérdidas por mermas" value={formatMoney(accounting.losses)} tone={accounting.losses > 0 ? 'negative' : 'neutral'} hint="Valuadas al costo" />
         <StatCard label="Gastos" value={formatMoney(accounting.expenses)} />
@@ -99,13 +138,13 @@ export function SummaryTab({ accounting, settings, products }: SummaryTabProps) 
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="font-display text-xl font-semibold">Recupero de la inversión</h2>
           <span className="text-sm text-muted">
-            Inversión total: <strong className="text-ink">{formatMoney(invested)}</strong>
+            Compras de stock: <strong className="text-ink">{formatMoney(invested)}</strong>
           </span>
         </div>
         {recovered !== null && (
           <div
             role="progressbar"
-            aria-label="Patrimonio sobre la inversión"
+            aria-label="Porcentaje de la inversión recuperado"
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={Math.min(100, Math.max(0, Math.round(recovered * 100)))}
@@ -128,12 +167,13 @@ export function SummaryTab({ accounting, settings, products }: SummaryTabProps) 
             <dd className="font-display text-lg font-bold">{formatMoney(accounting.equity)}</dd>
           </div>
           <div>
-            <dt className="text-muted">Patrimonio / inversión</dt>
+            <dt className="text-muted">Inversión recuperada</dt>
             <dd className="font-display text-lg font-bold">{recovered === null ? '—' : formatPercent(recovered)}</dd>
           </div>
         </dl>
         <p className="text-[13px] text-muted">
-          Cuando el patrimonio supera el 100 % de la inversión, ya recuperaste lo invertido y lo que queda es ganancia.
+          La inversión es todo lo que gastaste en stock. La ganancia de las ventas la va descontando: al pasar el 100 %, ya la
+          recuperaste. Cada compra nueva de stock suma a la inversión.
         </p>
       </section>
 
@@ -153,6 +193,11 @@ export function SummaryTab({ accounting, settings, products }: SummaryTabProps) 
         )}
       </section>
 
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+        <TopList title="Más vendidos" rows={topSold} />
+        <TopList title="Más rentables" rows={topProfit} />
+      </div>
+
       <section className={`${cardClass} flex flex-col gap-3`} aria-label="Resultado por mes">
         <h2 className="font-display text-xl font-semibold">Resultado por mes</h2>
         {accounting.months.length === 0 ? (
@@ -164,6 +209,7 @@ export function SummaryTab({ accounting, settings, products }: SummaryTabProps) 
                 <tr className="border-b border-line">
                   <th className={thClass}>Mes</th>
                   <th className={`${thClass} text-right`}>Ventas</th>
+                  <th className={`${thClass} text-right`}>Envíos</th>
                   <th className={`${thClass} text-right`}>Costo</th>
                   <th className={`${thClass} text-right`}>Mermas</th>
                   <th className={`${thClass} text-right`}>Gastos</th>
@@ -175,6 +221,7 @@ export function SummaryTab({ accounting, settings, products }: SummaryTabProps) 
                   <tr key={month.month} className="border-b border-line last:border-0">
                     <td className={`${tdClass} capitalize`}>{formatMonth(month.month)}</td>
                     <td className={`${tdClass} text-right`}>{formatMoney(month.revenue)}</td>
+                    <td className={`${tdClass} text-right`}>{formatMoney(month.shipping)}</td>
                     <td className={`${tdClass} text-right`}>{formatMoney(month.cogs)}</td>
                     <td className={`${tdClass} text-right`}>{formatMoney(month.losses)}</td>
                     <td className={`${tdClass} text-right`}>{formatMoney(month.expenses)}</td>

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { formatMoney, formatPercent } from '@/lib/format';
 import { finalPrice } from '@/lib/pricing';
+import { searchText } from '@/lib/text';
 import type { Category, CategoryFilter, Product } from '@/types';
 import type { Accounting } from '../lib/accounting';
 import type { AdminSettings, MovementType } from '../types';
@@ -66,9 +67,9 @@ export function StockTab({ products, categories, accounting, settings, onSetMinS
   const visible = rows.filter((row) => {
     if (category !== 'all' && row.product.category !== category) return false;
     if (onlyAlerts && row.status === 'ok') return false;
-    const term = query.trim().toLowerCase();
+    const term = searchText(query);
     if (!term) return true;
-    return `${row.product.name} ${row.product.model} ${row.product.code}`.toLowerCase().includes(term);
+    return searchText(`${row.product.name} ${row.product.model} ${row.product.code}`).includes(term);
   });
 
   const totalUnits = visible.reduce((sum, row) => sum + row.stock, 0);

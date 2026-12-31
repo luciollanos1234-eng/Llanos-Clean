@@ -1,5 +1,6 @@
 import type { Category, CategoryFilter, Product, SortKey } from '@/types';
 import { finalPrice } from './pricing';
+import { searchText } from './text';
 
 interface CatalogQuery {
   category: CategoryFilter;
@@ -12,13 +13,13 @@ export function filterAndSort(
   { category, query, sort }: CatalogQuery,
   categories: Category[],
 ): Product[] {
-  const term = query.trim().toLowerCase();
+  const term = searchText(query);
   const categoryLabels = new Map(categories.map((item) => [item.id, item.label]));
 
   const filtered = products.filter((product) => {
     if (category !== 'all' && product.category !== category) return false;
     if (!term) return true;
-    const haystack = `${product.name} ${product.model} ${product.code} ${categoryLabels.get(product.category) ?? ''}`.toLowerCase();
+    const haystack = searchText(`${product.name} ${product.model} ${product.code} ${categoryLabels.get(product.category) ?? ''}`);
     return haystack.includes(term);
   });
 

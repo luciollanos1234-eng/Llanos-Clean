@@ -2,6 +2,7 @@ import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { formatMoney } from '@/lib/format';
 import { finalPrice } from '@/lib/pricing';
 import type { Category, CategoryId, Product, ProductDraft } from '@/types';
+import { searchText } from '@/lib/text';
 import { cardClass, inputClass, labelClass, primaryButton, secondaryButton, tdClass, thClass } from '../ui';
 import { MediaField } from './MediaField';
 
@@ -44,10 +45,10 @@ export function ProductsTab({ products, categories, onAdd, onEdit }: ProductsTab
   const [formVersion, setFormVersion] = useState(0);
 
   const visible = useMemo(() => {
-    const term = query.trim().toLowerCase();
+    const term = searchText(query);
     if (!term) return products;
     return products.filter((product) =>
-      `${product.name} ${product.model} ${product.code} ${product.size}`.toLowerCase().includes(term),
+      searchText(`${product.name} ${product.model} ${product.code} ${product.size}`).includes(term),
     );
   }, [products, query]);
 

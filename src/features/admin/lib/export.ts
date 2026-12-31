@@ -36,7 +36,7 @@ export function movementAmount(entry: LedgerEntry): number {
 
 /** CSV con separador ";" y BOM para que Excel en español lo abra bien. */
 export function ledgerToCsv(ledger: LedgerEntry[], productById: Map<string, Product>): string {
-  const header = ['Fecha', 'Tipo', 'Categoría', 'Código', 'Producto', 'Cantidad', 'Importe', 'Nota'];
+  const header = ['Fecha', 'Tipo', 'Categoría', 'Código', 'Producto', 'Cantidad', 'Importe', 'Envío cobrado', 'Nota'];
   const rows = ledger.map((entry) => {
     const { movement } = entry;
     const product = 'productId' in movement ? productById.get(movement.productId) : undefined;
@@ -48,6 +48,7 @@ export function ledgerToCsv(ledger: LedgerEntry[], productById: Map<string, Prod
       product?.name ?? '',
       'quantity' in movement ? movement.quantity : '',
       Math.round(movementAmount(entry)),
+      entry.shipping > 0 ? Math.round(entry.shipping) : '',
       movement.note,
     ];
   });

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useStoreSettings } from './StoreSettingsProvider';
 import { finalPrice } from '@/lib/pricing';
 import type { CartItem, CartLine, Product } from '@/types';
 
@@ -33,6 +34,7 @@ function loadCartItems(): CartItem[] {
 }
 
 export function useCart(products: Product[]) {
+  const { stockLeft } = useStoreSettings();
   const [items, setItems] = useState<CartItem[]>(loadCartItems);
 
   useEffect(() => {
@@ -48,15 +50,32 @@ export function useCart(products: Product[]) {
     [products],
   );
 
-  const add = useCallback((productId: string) => {
+  const limitOf = useCallback((productId: string) => Math.min(MAX_QUANTITY, stockLeft.get(productId) ?? MAX_QUANTITY), [stockLeft]);
+
+  /** Suma una unidad. Devuelve false si ya está en el carrito todo lo que queda. */
+  const add = useCallback((productId: string): boolean => {
+    const current = items.find((item) => item.productId === productId)?.quantity ?? 0;
+    if (current >= limitOf(productId)) return false;
     setItems((prev) =>
       prev.some((item) => item.productId === productId)
         ? prev.map((item) =>
-            item.productId === productId ? { ...item, quantity: clampQuantity(item.quantity + 1) } : item,
+            item.productId === productId ? { ...item, quantity: Math.min(limitOf(productId), item.quantity + 1) } : item,
           )
         : [...prev, { productId, quantity: 1 }],
     );
-  }, []);
+    return true;
+  }, [items, limitOf]);
+
+  /** Carga un pedido anterior: respeta lo que ya estaba en el carrito y el stock que queda. */
+  const repeat = useCallback((previous: CartItem[]) => {
+    setItems((prev) => {
+      const next = new Map(prev.map((item) => [item.productId, item.quantity]));
+      for (const { productId, quantity } of previous) {
+        next.set(productId, Math.min(limitOf(productId), Math.max(next.get(productId) ?? 0, clampQuantity(quantity))));
+      }
+      return [...next].map(([productId, quantity]) => ({ productId, quantity }));
+    });
+  }, [limitOf]);
 
   /** Una cantidad menor o igual a 0 quita el producto del carrito. */
   const setQuantity = useCallback((productId: string, quantity: number) => {
@@ -86,5 +105,5 @@ export function useCart(products: Product[]) {
   const totalUnits = useMemo(() => lines.reduce((sum, line) => sum + line.quantity, 0), [lines]);
   const total = useMemo(() => lines.reduce((sum, line) => sum + line.subtotal, 0), [lines]);
 
-  return { lines, totalUnits, total, add, setQuantity, remove, clear };
+  return { lines, totalUnits, total, add, repeat, setQuantity, remove, clear };
 }

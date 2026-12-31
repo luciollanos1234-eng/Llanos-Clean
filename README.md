@@ -16,7 +16,7 @@ Al iniciar el Blob por primera vez, el catálogo se crea a partir de `server/dat
 
 - **Nunca** subas tokens ni contraseñas al repositorio, ni siquiera en `.env.example`: este repositorio es público. `BLOB_READ_WRITE_TOKEN` lo crea Vercel al conectar el Blob al proyecto; para desarrollo local ponelo en `.env.local`.
 - Si un token se subió por error, **rotalo** (Vercel > Storage > tu Blob > regenerar token) y recién después borralo del archivo: sacarlo del código no alcanza, queda en el historial de Git.
-- Los pedidos guardados incluyen datos de clientes (nombre y dirección). Mantené el Blob en modo **privado**.
+- Los pedidos guardados incluyen datos de clientes (nombre, celular y dirección). Mantené el Blob en modo **privado**.
 
 ## Fotos y videos
 

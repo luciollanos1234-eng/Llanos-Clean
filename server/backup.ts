@@ -31,6 +31,9 @@ function parseOrder(raw: unknown, productIds: ReadonlySet<string>): Order {
     !Number.isFinite(raw.createdAt) ||
     !['pending', 'completed', 'cancelled'].includes(String(raw.status)) ||
     !isText(customer.name, 100) ||
+    (customer.phone !== undefined && !isText(customer.phone, 30)) ||
+    (raw.stage !== undefined && !['preparing', 'shipped'].includes(String(raw.stage))) ||
+    (raw.paid !== undefined && typeof raw.paid !== 'boolean') ||
     !isText(customer.address, 200) ||
     !isText(customer.city, 100) ||
     (customer.province !== undefined && !isProvince(customer.province)) ||

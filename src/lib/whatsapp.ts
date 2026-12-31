@@ -1,7 +1,7 @@
 import type { CartLine, CustomerData } from '@/types';
 import type { StoreProfile } from '@/types';
-import { formatMoney } from './format';
-import { feeText, type DeliveryInfo } from './shipping';
+import { formatMoney } from './format.js';
+import { feeText, type DeliveryInfo } from './shipping.js';
 
 interface OrderSummary {
   customer: CustomerData;
@@ -47,6 +47,7 @@ export function buildOrderMessage({
     '',
     orderNumber ? `*PEDIDO N° ${orderNumber}*` : '*PEDIDO*',
     `*Cliente:* ${clean(customer.name)}`,
+    ...(customer.phone ? [`*Celular:* ${clean(customer.phone)}`] : []),
     ...(customer.province ? [`*Provincia:* ${clean(customer.province)}`] : []),
     ...deliveryRows,
     ...(notes ? [`*Notas:* ${notes}`] : []),
@@ -73,6 +74,15 @@ export function normalizeWhatsAppNumber(value: string): string {
   const digits = value.replace(/\D/g, '').replace(/^0+/, '');
   if (/^[1-3]\d{9}$/.test(digits)) return `549${digits}`;
   return /^54[1-8]\d{9}$/.test(digits) ? `549${digits.slice(2)}` : digits;
+}
+
+/** Número al que se puede escribir. Los argentinos van con característica, sin 0 ni 15. */
+export function isValidPhone(value: string): boolean {
+  if (!/^[\d\s()+.-]+$/.test(value.trim())) return false;
+  const number = normalizeWhatsAppNumber(value);
+  if (number.startsWith('54')) return number.length === 13;
+  // Doce dígitos que empiezan como característica: es un número argentino con el 15 en el medio.
+  return number.length >= 11 && number.length <= 15 && !/^[1-3]\d{11}$/.test(number);
 }
 
 /**

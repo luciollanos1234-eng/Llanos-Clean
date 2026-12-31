@@ -4,6 +4,10 @@ export function formatMoney(amount: number): string {
   return `${rounded < 0 ? '-' : ''}$ ${Math.abs(rounded).toLocaleString('es-AR')}`;
 }
 
+/** Stock que ve el cliente. */
+export const stockText = (units: number): string =>
+  units === 1 ? 'Queda 1 unidad' : `Stock: ${units.toLocaleString('es-AR')} unidades`;
+
 /** Formatea una proporción como porcentaje: 0.125 -> "12,5 %". */
 export function formatPercent(ratio: number): string {
   return `${(ratio * 100).toLocaleString('es-AR', { maximumFractionDigits: 1 })} %`;

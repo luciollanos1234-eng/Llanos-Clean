@@ -8,7 +8,7 @@ import { parseCategoryDraft, parseProductDraft } from './catalog.js';
 import type { CatalogRepository } from './catalog';
 import type { DataStore } from './db';
 import { HttpError } from './errors.js';
-import { changeOrderStatus, createOrder, ORDER_STATUSES, parseOrderInput, productsTotal } from './orders.js';
+import { changeOrderStatus, createOrder, ORDER_STATUSES, parseOrderInput, productsTotal, updateOrderDetails } from './orders.js';
 import { newMediaName, type MediaStorage } from './media.js';
 import { notifyNewOrder } from './notify.js';
 import { shippingFee, type DeliveryInfo } from '../src/lib/shipping.js';
@@ -78,11 +78,16 @@ export function createRouter(store: DataStore, catalog: CatalogRepository, auth:
   router.get('/store-settings', (_req, res) => {
     res.setHeader('Cache-Control', PUBLIC_CACHE);
     const data = store.get();
-    // Solo se agotan los productos con stock cargado alguna vez: sin movimientos no se controla el stock.
-    const outOfStock = [...computeAccounting(data).positions]
+    // Lo usan las tiendas abiertas desde antes de publicar todo el stock; las nuevas miran stockLeft.
+    const positions = [...computeAccounting(data).positions];
+    const outOfStock = positions
       .filter(([, position]) => position.stock <= 0)
       .map(([productId]) => productId);
-    res.json({ store: data.settings.store, shipping: data.settings.shipping, origin: configuredOrigin(), outOfStock });
+    // Unidades disponibles. Un producto que no figura acá no tiene stock y no se puede pedir.
+    const stockLeft = Object.fromEntries(
+      positions.filter(([, { stock }]) => stock > 0).map(([productId, { stock }]) => [productId, stock]),
+    );
+    res.json({ store: data.settings.store, shipping: data.settings.shipping, origin: configuredOrigin(), outOfStock, stockLeft });
   });
 
   router.post(
@@ -308,6 +313,29 @@ export function createRouter(store: DataStore, catalog: CatalogRepository, auth:
     }),
   );
 
+  /** Compra con varios productos: entra completa o no entra nada. */
+  admin.post(
+    '/purchases',
+    wrap(async (req, res) => {
+      const { date, note, items } = (req.body ?? {}) as Record<string, unknown>;
+      if (!Array.isArray(items) || items.length === 0 || items.length > 100) {
+        throw new HttpError(400, 'La compra debe tener entre 1 y 100 productos.');
+      }
+      const productIds = new Set(catalog.get().products.map((product) => product.id));
+      const purchases = items.map((item, index) => {
+        const fields = typeof item === 'object' && item !== null ? item : {};
+        const parsed = parseNewMovement({ ...fields, date, note, type: 'purchase' }, productIds);
+        if (!parsed) throw new HttpError(400, `Revisá la fecha y los datos del producto ${index + 1}.`);
+        return parsed;
+      });
+      await store.update((data) => {
+        const createdAt = Date.now();
+        for (const purchase of purchases) data.movements.push({ ...purchase, id: randomUUID(), createdAt } as Movement);
+      });
+      res.status(201).json(adminData());
+    }),
+  );
+
   admin.put(
     '/movements/:id',
     wrap(async (req, res) => {
@@ -408,6 +436,14 @@ export function createRouter(store: DataStore, catalog: CatalogRepository, auth:
       if (!ORDER_STATUSES.includes(status)) throw new HttpError(400, 'Estado inválido.');
       const date = typeof body.date === 'string' ? body.date : undefined;
       await store.update((data) => changeOrderStatus(data, id, status, date, catalog.get().products));
+      res.json(adminData());
+    }),
+  );
+
+  admin.post(
+    '/orders/:id/details',
+    wrap(async (req, res) => {
+      await store.update((data) => updateOrderDetails(data, String(req.params.id), req.body));
       res.json(adminData());
     }),
   );

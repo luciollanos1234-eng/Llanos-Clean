@@ -1,4 +1,4 @@
-import { formatMoney } from "@/lib/format";
+import { formatMoney, stockText } from "@/lib/format";
 import { finalPrice } from "@/lib/pricing";
 import { CATEGORY_COLOR_STYLES } from "@/lib/categoryStyles";
 import type { Category, Product } from "@/types";
@@ -9,11 +9,13 @@ import { Link } from "react-router-dom";
 interface ProductCardProps {
   product: Product;
   category: Category;
-  onAdd: (productId: string) => void;
+  onAdd: (productId: string) => boolean;
 }
 
 export function ProductCard({ product, category, onAdd }: ProductCardProps) {
-  const soldOut = useStoreSettings().outOfStock.has(product.id);
+  const { isSoldOut, shownStock } = useStoreSettings();
+  const soldOut = isSoldOut(product.id);
+  const left = shownStock(product.id);
   const onOffer = product.discount > 0;
 
   return (
@@ -97,6 +99,9 @@ export function ProductCard({ product, category, onAdd }: ProductCardProps) {
             <span className="text-[13px] text-muted">
               Precio por unidad · IVA incl.
             </span>
+            {left !== undefined && (
+              <span className="text-[13px] font-semibold text-strong">{stockText(left)}</span>
+            )}
             <span className="pt-1 text-xs font-semibold text-brand-dark dark:text-teal-200">
               Ver detalle del producto
             </span>
@@ -109,8 +114,7 @@ export function ProductCard({ product, category, onAdd }: ProductCardProps) {
           type="button"
           disabled={soldOut}
           onClick={() => {
-            onAdd(product.id);
-            showAddedToCart(product.name);
+            showAddedToCart(product.name, onAdd(product.id));
           }}
           className="min-h-11 w-full rounded-[10px] bg-brand px-2 text-xs font-semibold text-white transition-colors hover:bg-brand-dark disabled:cursor-not-allowed disabled:bg-wa-off sm:px-3 sm:text-sm"
         >

@@ -6,7 +6,7 @@ import { TipProduct } from './TipProduct';
 interface TipCardProps {
   tip: Tip;
   product?: Product;
-  onAdd: (productId: string) => void;
+  onAdd: (productId: string) => boolean;
   onOpen: (tip: Tip) => void;
 }
 

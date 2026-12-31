@@ -4,7 +4,7 @@ import { ProductCard } from './ProductCard';
 interface ProductGridProps {
   products: Product[];
   categories: Category[];
-  onAdd: (productId: string) => void;
+  onAdd: (productId: string) => boolean;
 }
 
 export function ProductGrid({ products, categories, onAdd }: ProductGridProps) {

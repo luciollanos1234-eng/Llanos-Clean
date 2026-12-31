@@ -2,10 +2,11 @@ import { randomUUID } from 'node:crypto';
 import { computeAccounting } from '../src/features/admin/lib/accounting.js';
 import { isIsoDate } from '../src/features/admin/lib/validation.js';
 import type { Product } from '../src/types';
-import type { Movement, Order, OrderCustomer, OrderStatus, ServerData } from '../src/features/admin/types';
+import type { Movement, Order, OrderCustomer, OrderStage, OrderStatus, ServerData } from '../src/features/admin/types';
 import { isProvince } from '../src/lib/provinces.js';
 import { finalPrice } from '../src/lib/pricing.js';
 import type { DeliveryInfo, DeliveryMethod, GeoPoint } from '../src/lib/shipping.js';
+import { isValidPhone } from '../src/lib/whatsapp.js';
 import { HttpError } from './errors.js';
 import { readPoint } from './shipping.js';
 
@@ -21,6 +22,7 @@ export interface OrderInput {
   delivery?: DeliveryInfo;
 }
 
+export const ORDER_STAGES: readonly OrderStage[] = ['preparing', 'shipped'];
 export const ORDER_STATUSES: readonly OrderStatus[] = ['pending', 'completed', 'cancelled'];
 
 function readText(value: unknown, field: string, max: number, required: boolean): string {
@@ -52,8 +54,12 @@ export function parseOrderInput(raw: unknown, products: Product[]): OrderInput {
   const needsAddress = method === 'shipping';
   const province = readText(rawCustomer.province, 'provincia', 60, false);
   if (province && !isProvince(province)) throw new HttpError(400, 'Provincia inválida.');
+  // Opcional acá: una tienda abierta desde antes de esta función todavía no lo manda.
+  const phone = readText(rawCustomer.phone, 'celular', 30, false);
+  if (phone && !isValidPhone(phone)) throw new HttpError(400, 'Revisá el celular: característica y número, sin 0 ni 15.');
   const customer: OrderCustomer = {
     name: readText(rawCustomer.name, 'nombre', 100, true),
+    ...(phone ? { phone } : {}),
     address: readText(rawCustomer.address, 'dirección', 200, needsAddress),
     city: readText(rawCustomer.city, 'localidad', 100, false),
     ...(province ? { province } : {}),
@@ -112,6 +118,17 @@ export function createOrder(data: ServerData, input: OrderInput, products: Produ
       unitPrice: finalPrice(product),
     };
   });
+
+  // Sin stock cargado no se vende. No es 409: ese código se reintenta.
+  const { positions } = computeAccounting(data);
+  const shortages = items.flatMap((item) => {
+    const stock = positions.get(item.productId)?.stock ?? 0;
+    if (stock >= item.quantity) return [];
+    return [stock > 0 ? `${item.productName} (quedan ${stock})` : `${item.productName} (sin stock)`];
+  });
+  if (shortages.length > 0) {
+    throw new HttpError(422, `No hay stock suficiente de ${shortages.join('; ')}. Ajustá las cantidades y volvé a enviar.`);
+  }
 
   const order: Order = {
     id: randomUUID(),
@@ -179,9 +196,28 @@ export function changeOrderStatus(
       } satisfies Movement);
     }
     order.completedAt = Date.now();
+    order.paid ??= false;
   } else {
     delete order.completedAt;
   }
 
+  if (status !== 'completed') delete order.stage;
   order.status = status;
+}
+
+/** Avance y cobro de un pedido. No mueven stock ni resultados. */
+export function updateOrderDetails(data: ServerData, orderId: string, raw: unknown): void {
+  const order = data.orders.find((candidate) => candidate.id === orderId);
+  if (!order) throw new HttpError(404, 'Pedido no encontrado.');
+  const { stage, paid } = (raw ?? {}) as { stage?: unknown; paid?: unknown };
+  if (stage !== undefined) {
+    if (stage !== null && !ORDER_STAGES.includes(stage as OrderStage)) throw new HttpError(400, 'Avance inválido.');
+    if (order.status !== 'pending') throw new HttpError(409, 'Solo se cambia el avance de los pedidos pendientes.');
+    if (stage === null) delete order.stage;
+    else order.stage = stage as OrderStage;
+  }
+  if (paid !== undefined) {
+    if (typeof paid !== 'boolean') throw new HttpError(400, 'Dato de cobro inválido.');
+    order.paid = paid;
+  }
 }
